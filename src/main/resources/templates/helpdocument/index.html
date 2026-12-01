@@ -21,6 +21,18 @@
 .doc-state.fallback { background: #fef3c7; color: #92400e; }
 .doc-state.none { background: #f1f5f9; color: #475569; }
 .doc-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.proc-section { margin-top: 1.5rem; }
+.proc-section h2 { font-size: 1.05rem; font-weight: 600; color: #111827; margin: 0 0 .25rem; }
+.proc-section h2 i { color: #4f46e5; margin-right: .35rem; }
+.proc-table { width: 100%; font-size: .85rem; background: #fff; }
+.proc-table th { font-size: .72rem; text-transform: uppercase; color: #6b7280; font-weight: 600; background: #f8fafc;
+	border-bottom: 2px solid #e6e9f3; padding: .45rem .6rem; }
+.proc-table td { border-bottom: 1px solid #f1f3f8; padding: .5rem .6rem; vertical-align: top; }
+.proc-table .desc { color: #4b5563; font-size: .8rem; }
+.proc-table tr.inactive td { color: #9ca3af; }
+.proc-edit { background: #f8fafc; }
+.proc-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 6rem auto; gap: .5rem; align-items: end; }
+@media (max-width: 991.98px) { .proc-form { grid-template-columns: minmax(0, 1fr); } }
 </style>
 
 	<div class="d-flex" id="wrapper">
@@ -38,7 +50,7 @@
 					<div>
 						Les manuels publiés ici sont proposés à tous les utilisateurs dans le menu <strong>Aide</strong>,
 						sans modification de l'application. Format PDF, <span th:text="${maxSizeMb}">25</span> Mo au maximum.
-						Publier un nouveau fichier remplace le précédent.
+						Pour le manuel utilisateur, publier un nouveau fichier remplace le précédent.
 					</div>
 				</div>
 
@@ -80,6 +92,89 @@
 							<button type="submit" class="btn btn-sm btn-link text-danger p-0">
 								<i class="fas fa-trash-alt"></i> Retirer la version publiée
 							</button>
+						</form>
+					</div>
+				</div>
+
+				<!-- Manuels de procédure : plusieurs documents, listés dans Aide › Manuels de procédure. -->
+				<div class="proc-section">
+					<h2><i class="fas fa-clipboard-list"></i>Manuels de procédure</h2>
+					<p class="text-muted small mb-2">Les manuels actifs sont proposés à tous les utilisateurs dans le menu
+						<strong>Aide › Manuels de procédure</strong>, par ordre d'affichage croissant. Un manuel inactif reste
+						enregistré mais n'est plus proposé.</p>
+
+					<table class="proc-table mb-3">
+						<thead><tr><th style="width:5rem">Ordre</th><th>Titre et description</th><th>Fichier</th>
+							<th style="width:6rem">État</th><th style="width:12rem">Actions</th></tr></thead>
+						<tbody>
+							<tr th:if="${#lists.isEmpty(procedures)}">
+								<td colspan="5" class="text-muted">Aucun manuel de procédure publié.</td>
+							</tr>
+							<th:block th:each="d : ${procedures}">
+								<tr th:classappend="${d.isActive} ? '' : 'inactive'">
+									<td th:text="${d.displayOrder}">1</td>
+									<td><strong th:text="${d.title}">Titre</strong>
+										<div class="desc" th:if="${d.description != null}" th:text="${d.description}">Description</div></td>
+									<td><span th:text="${d.fileName}">manuel.pdf</span>
+										<div class="desc"><span th:text="${#numbers.formatDecimal(d.sizeBytes / 1048576.0, 1, 1, 'COMMA')}">1,2</span> Mo ·
+											<span th:text="${#dates.format(d.uploadedAt, 'dd/MM/yyyy à HH:mm')}">01/01/2026</span>
+											<span th:if="${d.uploadedBy != null}"> par <span th:text="${d.uploadedBy}">admin</span></span></div></td>
+									<td><span class="doc-state" th:classappend="${d.isActive} ? 'published' : 'none'"
+										th:text="${d.isActive} ? 'Actif' : 'Inactif'">Actif</span></td>
+									<td>
+										<a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener"
+											th:href="@{/manuels/procedures/{id}/fichier(id=${d.id})}"><i class="fas fa-eye"></i> Consulter</a>
+										<button sec:authorize="hasAnyRole('ADMIN','SUPER_ADMIN')" type="button" class="btn btn-sm btn-outline-primary"
+											data-bs-toggle="collapse" th:attr="data-bs-target='#proc-edit-' + ${d.id}">
+											<i class="fas fa-pen"></i> Modifier</button>
+									</td>
+								</tr>
+								<tr sec:authorize="hasAnyRole('ADMIN','SUPER_ADMIN')" class="collapse proc-edit" th:id="'proc-edit-' + ${d.id}">
+									<td colspan="5">
+										<form class="proc-form" method="post" enctype="multipart/form-data"
+											th:action="@{/manuels/procedures/{id}(id=${d.id})}">
+											<div><label class="form-label small mb-1">Titre</label>
+												<input class="form-control form-control-sm" name="title" maxlength="200" required th:value="${d.title}"/></div>
+											<div><label class="form-label small mb-1">Description</label>
+												<input class="form-control form-control-sm" name="description" maxlength="1000" th:value="${d.description}"/></div>
+											<div><label class="form-label small mb-1">Ordre</label>
+												<input class="form-control form-control-sm" name="displayOrder" type="number" th:value="${d.displayOrder}"/></div>
+											<div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="active" value="true"
+												th:id="'proc-active-' + ${d.id}" th:checked="${d.isActive}"/>
+												<label class="form-check-label small" th:for="'proc-active-' + ${d.id}">Actif</label></div>
+											<div style="grid-column: 1 / span 2;"><label class="form-label small mb-1">Remplacer le fichier (facultatif)</label>
+												<input type="file" name="file" accept="application/pdf,.pdf" class="form-control form-control-sm"/></div>
+											<div style="grid-column: 3 / -1;" class="d-flex gap-2 justify-content-end">
+												<button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-save"></i> Enregistrer</button>
+											</div>
+										</form>
+										<form class="mt-2" method="post" th:action="@{/manuels/procedures/{id}/delete(id=${d.id})}"
+											onsubmit="return confirm('Supprimer définitivement ce manuel de procédure ?');">
+											<button type="submit" class="btn btn-sm btn-link text-danger p-0"><i class="fas fa-trash-alt"></i> Supprimer ce manuel</button>
+										</form>
+									</td>
+								</tr>
+							</th:block>
+						</tbody>
+					</table>
+
+					<div class="doc-card" sec:authorize="hasAnyRole('ADMIN','SUPER_ADMIN')">
+						<h3><i class="fas fa-plus-circle"></i> Ajouter un manuel de procédure</h3>
+						<form class="proc-form" method="post" enctype="multipart/form-data" th:action="@{/manuels/procedures}">
+							<div><label class="form-label small mb-1" for="proc-title">Titre</label>
+								<input class="form-control form-control-sm" id="proc-title" name="title" maxlength="200" required/></div>
+							<div><label class="form-label small mb-1" for="proc-desc">Description</label>
+								<input class="form-control form-control-sm" id="proc-desc" name="description" maxlength="1000"/></div>
+							<div><label class="form-label small mb-1" for="proc-order">Ordre</label>
+								<input class="form-control form-control-sm" id="proc-order" name="displayOrder" type="number" value="0"/></div>
+							<div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="proc-active" name="active" value="true" checked/>
+								<label class="form-check-label small" for="proc-active">Actif</label></div>
+							<div style="grid-column: 1 / span 2;"><label class="form-label small mb-1" for="proc-file">Fichier PDF
+								(<span th:text="${maxSizeMb}">25</span> Mo au maximum)</label>
+								<input type="file" id="proc-file" name="file" accept="application/pdf,.pdf" required class="form-control form-control-sm"/></div>
+							<div style="grid-column: 3 / -1;" class="d-flex justify-content-end">
+								<button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-upload"></i> Publier</button>
+							</div>
 						</form>
 					</div>
 				</div>

@@ -12,6 +12,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.itech.labSampleTracker.dao.HelpDocumentRepository;
+import org.itech.labSampleTracker.dao.ProcedureDocumentRepository;
 import org.itech.labSampleTracker.entities.HelpDocument;
 import org.itech.labSampleTracker.enums.HelpDocumentType;
 import org.slf4j.Logger;
@@ -48,9 +49,11 @@ public class HelpDocumentController extends BaseController {
 	static final long MAX_SIZE_BYTES = 25L * 1024 * 1024;
 
 	private final HelpDocumentRepository repository;
+	private final ProcedureDocumentRepository procedures;
 
-	public HelpDocumentController(HelpDocumentRepository repository) {
+	public HelpDocumentController(HelpDocumentRepository repository, ProcedureDocumentRepository procedures) {
 		this.repository = repository;
+		this.procedures = procedures;
 	}
 
 	// --- Consultation (menu Aide) -------------------------------------------
@@ -96,6 +99,7 @@ public class HelpDocumentController extends BaseController {
 		Map<HelpDocumentType, HelpDocumentRepository.Info> slots = new LinkedHashMap<>();
 		Arrays.stream(HelpDocumentType.values()).forEach(t -> slots.put(t, uploaded.get(t.name())));
 		model.addAttribute("slots", slots);
+		model.addAttribute("procedures", procedures.findAllInfo());
 		model.addAttribute("maxSizeMb", MAX_SIZE_BYTES / (1024 * 1024));
 		return "helpdocument/index";
 	}
@@ -145,6 +149,11 @@ public class HelpDocumentController extends BaseController {
 		if (type == null) {
 			return "Type de document inconnu.";
 		}
+		return validatePdf(file);
+	}
+
+	/** Fichier non vide, taille, et vrai PDF (signature %PDF-). */
+	static String validatePdf(MultipartFile file) {
 		if (file == null || file.isEmpty()) {
 			return "Aucun fichier sélectionné.";
 		}

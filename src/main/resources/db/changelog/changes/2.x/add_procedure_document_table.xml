@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+	xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.1.xsd">
+
+	<!--
+		Manuels de procédure : plusieurs documents publiés depuis
+		l'administration (titre, description, fichier PDF, ordre d'affichage,
+		actif), listés dans le menu Aide. Le manuel utilisateur reste unique
+		(table help_document).
+	-->
+	<changeSet id="add-procedure-document-table" author="lstracker">
+		<preConditions onFail="MARK_RAN">
+			<not><tableExists tableName="procedure_document"/></not>
+		</preConditions>
+		<createTable tableName="procedure_document">
+			<column name="id" type="INT" autoIncrement="true">
+				<constraints primaryKey="true" primaryKeyName="pk_procedure_document"/>
+			</column>
+			<column name="title" type="VARCHAR(200)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="description" type="VARCHAR(1000)"/>
+			<column name="file_name" type="VARCHAR(255)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="content_type" type="VARCHAR(100)">
+				<constraints nullable="false"/>
+			</column>
+			<column name="content" type="BYTEA">
+				<constraints nullable="false"/>
+			</column>
+			<column name="size_bytes" type="BIGINT">
+				<constraints nullable="false"/>
+			</column>
+			<column name="display_order" type="INT" defaultValueNumeric="0">
+				<constraints nullable="false"/>
+			</column>
+			<column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+				<constraints nullable="false"/>
+			</column>
+			<column name="uploaded_at" type="TIMESTAMP">
+				<constraints nullable="false"/>
+			</column>
+			<column name="uploaded_by" type="VARCHAR(100)"/>
+		</createTable>
+	</changeSet>
+
+	<!--
+		Reprise du manuel de procédure déjà publié (un seul document jusque-là,
+		rangé avec le manuel utilisateur) : il devient le premier manuel de
+		procédure, sous le même titre, puis quitte help_document.
+	-->
+	<changeSet id="move-procedure-manual-to-procedure-document" author="lstracker">
+		<preConditions onFail="MARK_RAN">
+			<tableExists tableName="help_document"/>
+		</preConditions>
+		<sql>
+			INSERT INTO procedure_document (title, description, file_name, content_type, content, size_bytes,
+				display_order, is_active, uploaded_at, uploaded_by)
+			SELECT 'Manuel de procédure', NULL, file_name, content_type, content, size_bytes, 1, TRUE,
+				uploaded_at, uploaded_by
+			FROM help_document WHERE code = 'PROCEDURE_MANUAL';
+			DELETE FROM help_document WHERE code = 'PROCEDURE_MANUAL';
+		</sql>
+		<rollback>
+			<sql>
+				INSERT INTO help_document (code, file_name, content_type, content, size_bytes, uploaded_at, uploaded_by)
+				SELECT 'PROCEDURE_MANUAL', file_name, content_type, content, size_bytes, uploaded_at, uploaded_by
+				FROM procedure_document ORDER BY display_order, id LIMIT 1;
+			</sql>
+		</rollback>
+	</changeSet>
+</databaseChangeLog>

@@ -61,6 +61,7 @@ public class ActivityLogController {
 			Map.entry("Lab", "Laboratoire"), Map.entry("Circuit", "Circuit"), Map.entry("CircuitSite", "Site d'un circuit"),
 			Map.entry("SampleType", "Type d'échantillon"), Map.entry("SampleStatus", "Statut"),
 			Map.entry("SampleRejectionType", "Motif de rejet"), Map.entry("HelpDocument", "Manuel d'aide"),
+			Map.entry("ProcedureDocument", "Manuel de procédure"),
 			Map.entry("Export", "Export"), Map.entry("Rapport", "Rapport"));
 
 	/** Champs qui désignent une autre donnée : type de référence à afficher par son nom. */
@@ -95,7 +96,9 @@ public class ActivityLogController {
 			Map.entry("lastName", "Nom"), Map.entry("phoneContact", "Téléphone"), Map.entry("userType", "Type de compte"),
 			Map.entry("userLevel", "Niveau"), Map.entry("role", "Rôle"), Map.entry("passwordExpireAt", "Expiration du mot de passe"),
 			Map.entry("name", "Nom"), Map.entry("labName", "Nom"), Map.entry("sampleRejectionTypeId", "Motif de rejet"),
-			Map.entry("appRoleId", "Rôle"), Map.entry("fileName", "Fichier"));
+			Map.entry("appRoleId", "Rôle"), Map.entry("fileName", "Fichier"),
+			Map.entry("title", "Titre"), Map.entry("description", "Description"),
+			Map.entry("displayOrder", "Ordre d'affichage"), Map.entry("sizeBytes", "Taille (octets)"));
 
 	private static final Pattern STORED_DATE = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2}) (\\d{2}:\\d{2})");
 
