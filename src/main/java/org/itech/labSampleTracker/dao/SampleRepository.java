@@ -190,7 +190,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 	 * - "stuck" filter: samples with no movement for at least {@code stuckDays} days
 	 * - "only rejected" toggle ({@code onlyRejected}: NON_CONFORM or ANALYSIS_FAILED)
 	 * - geographic scope ({@code accessibleSiteIds})
-	 * - returns a computed {@code tat_days} and {@code sla_color} (green/orange/red) per row
+	 * - returns a computed {@code tat_days} per row
 	 *
 	 * Boolean-flag convention is used for nullable list params to avoid
 	 * PostgreSQL type-inference issues with empty/null arrays.
@@ -223,15 +223,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "    COALESCE(s.analysis_completed_date, s.collection_date), "
 			+ "    COALESCE(s.result_collection_date, s.collection_date), "
 			+ "    COALESCE(s.result_delivery_date, s.collection_date)"
-			+ "))) / 86400) AS INT) AS days_since_last_movement, "
-			// Les statuts terminaux sont traites par les deux premieres branches,
-			// donc les seuils 3/7 j ne concernent que les dossiers encore en
-			// cours : NOW() y est la bonne reference.
-			+ "CASE WHEN ss2.status IN ('RESULT_ON_SITE') THEN 'green' "
-			+ "     WHEN ss2.status IN ('NON_CONFORM','ANALYSIS_FAILED') THEN 'red' "
-			+ "     WHEN FLOOR(EXTRACT(EPOCH FROM (NOW() - s.collection_date)) / 86400) < 3 THEN 'green' "
-			+ "     WHEN FLOOR(EXTRACT(EPOCH FROM (NOW() - s.collection_date)) / 86400) < 7 THEN 'orange' "
-			+ "     ELSE 'red' END AS sla_color "
+			+ "))) / 86400) AS INT) AS days_since_last_movement "
 			+ "FROM sample s "
 			+ "JOIN sample_type st ON st.id = s.sample_type_id "
 			+ "JOIN sample_status ss2 ON ss2.id = s.sample_status_id "

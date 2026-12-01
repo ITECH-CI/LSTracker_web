@@ -286,16 +286,8 @@
         font-size: 0.75rem;
         padding: 0.15rem 0.45rem;
         border-radius: 04px;
-        color: #fff;
-      }
-      .sla-green {
-        background: #16a34a;
-      }
-      .sla-orange {
-        background: #f59e0b;
-      }
-      .sla-red {
-        background: #dc2626;
+        color: #374151;
+        background: #f3f4f6;
       }
 
       /* Status pills */
@@ -1382,13 +1374,11 @@
         return '<span class="' + cls + '">' + escapeHtml(data) + "</span>";
       }
 
+      // TAT sans coloration (les cibles de délai ne sont pas encore définies).
       function renderSla(data, type, row) {
         const days = row.tat_days != null ? row.tat_days : "-";
-        const color = row.sla_color || "green";
         return (
-          '<span class="sla-badge sla-' +
-          color +
-          '" title="TAT : jours depuis la collecte">' +
+          '<span class="sla-badge" title="TAT : jours depuis la collecte">' +
           days +
           " j</span>"
         );
