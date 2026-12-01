@@ -4,6 +4,19 @@ La version 2.2.3 rattache chaque échantillon à un circuit et à une zone géog
 
 Les chiffres cités viennent de la base de test (2 995 échantillons, régions PORO et HAUT-SASSANDRA). Les listes de décision se produisent sur la base de production, ou sur sa copie restaurée en démonstration.
 
+## Question à poser en premier : les échantillons de KORHOGO 1 jamais acceptés au laboratoire
+
+**Constat.** Sur la base de test, 1 023 échantillons du district KORHOGO 1 ont été déposés au CHR PUBLIC de KORHOGO entre avril et septembre 2024 et sont restés au statut « Transmis labo référence » : aucun n'a été accepté dans LSTracker, aucun n'a reçu de numéro labo. Le district compte 12 résultats rendus pour 1 308 échantillons déposés (12 pour 1 292 reçus sur la base de démonstration).
+
+**Pourquoi c'est la première question.** Ce n'est pas un défaut de l'application ni une erreur de saisie isolée : c'est une question d'organisation du laboratoire. Tant que la réception n'est pas enregistrée dans LSTracker avec le numéro labo, ces échantillons ne peuvent ni avancer ni être mis à jour par la synchronisation OpenELIS, et tous les indicateurs du district (résultats rendus, TAT) mesurent cette absence de saisie plutôt que le circuit.
+
+**Questions à la DAP.**
+- Ces échantillons ont-ils été reçus et analysés par le CHR de Korhogo ? Si oui, sous quel numéro labo dans OpenELIS ?
+- Qui, au laboratoire, enregistre la réception dans LSTracker ?
+- Pour les échantillons déjà analysés : saisie de l'acceptation et du numéro labo, ou clôture selon une procédure à fixer ; pour les échantillons à venir : organisation de la réception.
+
+La situation des autres districts se lit avec la requête 10.3, le détail d'un district avec la requête 10.4 (point 10).
+
 ## Exécuter les requêtes
 
 Les requêtes sont en lecture seule. Ouvrir une session psql dont toutes les transactions sont en lecture seule :
@@ -378,6 +391,8 @@ La liste nominative des échantillons sans collecte est la requête du point 3.
 
 **Effet.** La médiane d'une zone est tirée par quelques échantillons aux dates fausses (année erronée, voir le point 4 ; dates finales manquantes, voir le point 8) ou par un arriéré réel. Pour un district dont les échantillons restent à l'étape « Transmis », le taux de résultats rendus et le TAT ne mesurent pas le circuit : ils mesurent l'absence de saisie de l'acceptation au laboratoire.
 
+Depuis la 2.2.4, l'application écarte de tous les délais un échantillon dont une date d'étape précède le 1er janvier 2024 (il reste compté dans les volumes) : SINEMATIALI n'affiche plus 365 278 jours. Les requêtes 10.1 et 10.2 calculent les délais bruts, sans cette exclusion, pour retrouver ces échantillons.
+
 **Options.** Pour chaque zone au délai anormal, distinguer, avec la liste 10.2, les erreurs de date (corrigées comme au point 4) des retards réels (signalés à la région). Pour chaque district où les résultats ne sont pas rendus, établir avec le laboratoire de destination si les échantillons ont été analysés : si oui, saisir l'acceptation et le numéro labo pour que la synchronisation OpenELIS reprenne les résultats ; sinon, les clore (non conformes ou perdus) selon la procédure de la DAP.
 
 ```sql
@@ -518,6 +533,8 @@ ORDER BY delai_j DESC;
 
 ## Décisions attendues
 
+Le point 10 pour KORHOGO 1 (voir la question à poser en premier) passe avant les autres : il conditionne la lecture des indicateurs du district.
+
 | Point | Liste | Base de test | Décision attendue |
 |---|---|---|---|
 | 1. Sites actifs sans circuit | Requête 1 | 21 sites, dont 2 avec collectes | Rattacher, désactiver ou laisser « Non rattaché » |
@@ -529,5 +546,5 @@ ORDER BY delai_j DESC;
 | 7. Comptes USER de type convoyeur | Requêtes 7.1 et 7.2 | 17 comptes (et 16 de type BIOLOGISTE) | DISD : passage au profil Convoyeur à la reprise des comptes |
 | 8. Statut final sans date | Requêtes 8.1 et 8.2 | 43 échantillons (39 « Résultat sur site ») ; 95 statuts intermédiaires sans date | Date retrouvée, date de substitution signalée, ou statu quo |
 | 9. Sans site de collecte | Requêtes 9.1 à 9.3, liste du point 3 | 2 échantillons, rattachés par leur site demandeur ; aucun site sans district | Rattachement confirmé, collecte retrouvée, district complété ou suppression |
-| 10. Délais anormaux, résultats non rendus | Requêtes 10.1 à 10.4 | SINEMATIALI (date aberrante) ; KORHOGO 1 : 1 023 échantillons non acceptés, sans numéro labo | Tri erreurs de date et retards réels ; acceptation et numéro labo saisis, ou clôture |
+| 10. Délais anormaux, résultats non rendus (**à poser en premier pour KORHOGO 1**) | Requêtes 10.1 à 10.4 | SINEMATIALI (date aberrante) ; KORHOGO 1 : 1 023 échantillons non acceptés, sans numéro labo | Tri erreurs de date et retards réels ; acceptation et numéro labo saisis, ou clôture |
 | 11. Type « Autre » | Requêtes 11.1 à 11.3 | Aucun échantillon « Autre » (84 j de médiane en démonstration) | Reclassement des types connus ; règle d'usage de « Autre » |
