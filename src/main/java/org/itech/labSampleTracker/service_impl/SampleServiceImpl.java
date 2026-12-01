@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.apache.commons.lang3.ObjectUtils;
+import org.itech.labSampleTracker.dao.TatSql;
 import org.itech.labSampleTracker.dao.SampleRepository;
 import org.itech.labSampleTracker.entities.Sample;
 import org.itech.labSampleTracker.enums.ESampleStatus;
@@ -1167,13 +1168,14 @@ public class SampleServiceImpl implements SampleService {
 				+ "srt.rejection_type rejection_type,  to_char(s.result_reported_date,'dd/MM/yyyy HH24:MI') result_reported_date,   "// 23
 				+ "to_char(COALESCE(s.pickup_date, sr.sample_retrieve_date),'dd/MM/yyyy HH24:MI') pickup_date, "// 24
 				+ " COALESCE(sn.label, s.sample_nature) AS sample_nature, "
-				+ "CAST(DATE_PART('DAY', COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date) - COALESCE(s.pickup_date,s.collection_date)) AS INTEGER), "
-				+ "CAST(DATE_PART('DAY', COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date) - COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date)) AS INTEGER), "
-				+ "CAST(DATE_PART('DAY', COALESCE(s.result_reported_date, s.analysis_released_date, now()) - COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date)) AS INTEGER), "
-				+ "CAST(DATE_PART('DAY', COALESCE(s.result_collection_date, now()) - COALESCE(s.result_reported_date, s.analysis_released_date)) AS INTEGER), "
-				+ "CAST(DATE_PART('DAY', COALESCE(s.result_delivery_date) - COALESCE(s.result_collection_date)) AS INTEGER), "
+				// Durées par étape : vides si une date d'étape précède 2024 (TatSql).
+				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date) - COALESCE(s.pickup_date,s.collection_date)) AS INTEGER) END, "
+				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date) - COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date)) AS INTEGER) END, "
+				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.result_reported_date, s.analysis_released_date, now()) - COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date)) AS INTEGER) END, "
+				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.result_collection_date, now()) - COALESCE(s.result_reported_date, s.analysis_released_date)) AS INTEGER) END, "
+				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.result_delivery_date) - COALESCE(s.result_collection_date)) AS INTEGER) END, "
 				// Délai global = TAT canonique (collecte → livraison du résultat), cf. TatSql.
-				+ "CAST(FLOOR(" + org.itech.labSampleTracker.dao.TatSql.DAYS + ") AS INTEGER) "
+				+ "CAST(FLOOR(" + TatSql.DAYS + ") AS INTEGER) "
 				+ "FROM sample s JOIN sample_type st ON st.id = s.sample_type_id  "
 				+ "join sample_status ss2 ON ss2.id = s.sample_status_id LEFT JOIN "
 				+ "sample_retrieving sr ON s.sample_retrieving_id = sr.id LEFT JOIN "
