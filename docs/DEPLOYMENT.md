@@ -382,6 +382,13 @@ Tu peux supprimer les anciens dossiers `lstracker-deploy-X.Y.Z` après quelques 
      ```
 
      Les changesets annoncés dans le `CHANGELOG.md` de la version figurent en tête, avec `exectype = EXECUTED` et la date du jour.
+   - [ ] Les uuid des échantillons sont uniques (2.2.4 et suivantes) :
+
+     ```sql
+     SELECT * FROM sample_tracker.sample_uuid_duplicates;
+     ```
+
+     La requête ne renvoie aucune ligne et le changeset `013-sample-uuid-unique` figure dans `databasechangelog`. Sinon, le journal de démarrage porte l'avertissement « uuid d'échantillon portés par plusieurs échantillons » : la contrainte d'unicité n'est pas posée et le mobile risque de confondre ces échantillons. Les doublons se traitent à la main (un uuid par échantillon, `gen_random_uuid()::text` pour celui qu'on change), puis l'application est redémarrée : la contrainte se pose alors d'elle-même.
    - [ ] `curl -fsS http://127.0.0.1:9200/actuator/health` renvoie `UP`.
 
 3. **Correction des dates, seulement après validation de la DAP.**
