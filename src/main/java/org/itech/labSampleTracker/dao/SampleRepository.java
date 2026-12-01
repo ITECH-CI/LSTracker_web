@@ -196,7 +196,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 	 * PostgreSQL type-inference issues with empty/null arrays.
 	 */
 	@Query(value = "SELECT s.id, reg.name AS region, d.name AS district, site.name AS site, "
-			+ "st.name AS sample_type, st.id AS sample_type_id, s.sample_nature, "
+			+ "st.name AS sample_type, st.id AS sample_type_id, COALESCE(sn.label, s.sample_nature) AS sample_nature, "
 			+ "s.sample_identifier, s.patient_identifier, s.collection_date, "
 			+ "destination_lab.lab_name AS destination_lab, "
 			+ "ss2.description AS status, ss2.status AS status_code, ss2.id AS status_id, "
@@ -243,6 +243,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "LEFT JOIN lab ON lab.id = s.reference_lab_id "
 			+ "LEFT JOIN lab hub ON hub.id = s.hub_id "
 			+ "LEFT JOIN lab destination_lab ON destination_lab.id = s.destination_lab_id "
+			+ "LEFT JOIN sample_nature sn ON sn.id = s.sample_nature_id "
 			+ "WHERE (CAST(:regionId AS INT) IS NULL OR reg.id = CAST(:regionId AS INT)) "
 			+ "AND (CAST(:districtId AS INT) IS NULL OR d.id = CAST(:districtId AS INT)) "
 			+ "AND (CAST(:siteId AS INT) IS NULL OR site.id = CAST(:siteId AS INT)) "
@@ -253,7 +254,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "     WHERE flt.id = s.destination_lab_id AND flt.lab_type = CAST(:labType AS VARCHAR))) "
 			+ "AND (:statusIdsActive = FALSE OR ss2.id IN (:statusIds)) "
 			+ "AND (:typeIdsActive = FALSE OR st.id IN (:typeIds)) "
-			+ "AND (:naturesActive = FALSE OR s.sample_nature IN (:natures)) "
+			+ "AND (:natureIdsActive = FALSE OR s.sample_nature_id IN (:natureIds)) "
 			+ "AND (:accessibleSiteIdsActive = FALSE OR site.id IN (:accessibleSiteIds)) "
 			+ "AND (CAST(:searchText AS TEXT) IS NULL OR ("
 			+ "      s.sample_identifier ILIKE CONCAT('%', CAST(:searchText AS TEXT), '%') "
@@ -282,8 +283,8 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'site' THEN site.name END DESC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'sample_type' THEN st.name END ASC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'sample_type' THEN st.name END DESC NULLS LAST, "
-			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'sample_nature' THEN s.sample_nature END ASC NULLS LAST, "
-			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'sample_nature' THEN s.sample_nature END DESC NULLS LAST, "
+			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'sample_nature' THEN COALESCE(sn.label, s.sample_nature) END ASC NULLS LAST, "
+			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'sample_nature' THEN COALESCE(sn.label, s.sample_nature) END DESC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'patient_identifier' THEN s.patient_identifier END ASC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'patient_identifier' THEN s.patient_identifier END DESC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'sample_identifier' THEN s.sample_identifier END ASC NULLS LAST, "
@@ -320,7 +321,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 					+ "     WHERE flt.id = s.destination_lab_id AND flt.lab_type = CAST(:labType AS VARCHAR))) "
 					+ "AND (:statusIdsActive = FALSE OR ss2.id IN (:statusIds)) "
 					+ "AND (:typeIdsActive = FALSE OR st.id IN (:typeIds)) "
-					+ "AND (:naturesActive = FALSE OR s.sample_nature IN (:natures)) "
+					+ "AND (:natureIdsActive = FALSE OR s.sample_nature_id IN (:natureIds)) "
 					+ "AND (:accessibleSiteIdsActive = FALSE OR site.id IN (:accessibleSiteIds)) "
 					+ "AND (CAST(:searchText AS TEXT) IS NULL OR ("
 					+ "      s.sample_identifier ILIKE CONCAT('%', CAST(:searchText AS TEXT), '%') "
@@ -345,7 +346,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			@Param("startDate") Date startDate, @Param("endDate") Date endDate,
 			@Param("statusIds") List<Integer> statusIds, @Param("statusIdsActive") Boolean statusIdsActive,
 			@Param("typeIds") List<Integer> typeIds, @Param("typeIdsActive") Boolean typeIdsActive,
-			@Param("natures") List<String> natures, @Param("naturesActive") Boolean naturesActive,
+			@Param("natureIds") List<Integer> natureIds, @Param("natureIdsActive") Boolean natureIdsActive,
 			@Param("accessibleSiteIds") List<Integer> accessibleSiteIds,
 			@Param("accessibleSiteIdsActive") Boolean accessibleSiteIdsActive,
 			@Param("searchText") String searchText,

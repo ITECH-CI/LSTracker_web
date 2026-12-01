@@ -29,7 +29,8 @@ public interface SampleService {
 	List<Sample> getAll();
 
 	List<Map<String, String>> getAll(Integer region, Integer district, Integer site, Integer lab, String labType, Date startDate,
-			Date endDate, Integer status, Integer sampleType, String patientIdentifier, List<Integer> accessibleSiteIds);
+			Date endDate, Integer status, Integer sampleType, List<Integer> natureIds, String patientIdentifier,
+			List<Integer> accessibleSiteIds);
 
 	long getTotal();
 
@@ -92,7 +93,7 @@ public interface SampleService {
 			Integer regionId, Integer districtId, Integer siteId, Integer labId, String labType,
 			Date startDate, Date endDate,
 			List<Integer> statusIds, List<Integer> typeIds,
-			List<String> natures,
+			List<Integer> natureIds,
 			List<Integer> accessibleSiteIds,
 			String searchText, Boolean onlyRejected,
 			Integer stuckDays,
