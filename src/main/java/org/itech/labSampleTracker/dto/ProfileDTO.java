@@ -13,7 +13,7 @@ public class ProfileDTO {
 	private Integer id;
 	private String lastName;
 	private String firstName;
-	@Pattern(regexp = "^[0-9a-zA-Z]{6,20}$", message = "Doit contenir au moins 6 caractères")
+	@Pattern(regexp = LoginRule.PATTERN, message = LoginRule.MESSAGE)
 	private String login;
 	@Pattern(regexp = "^((00225)?|(\\+225)?)([\\d]{10})$", message = "Numéro de phone invalide !")
 	private String phoneContact;

@@ -189,6 +189,12 @@
 
 				<!-- Flash messages -->
 				<div th:if="${message_error != null}" class="alert alert-danger alert-flash" th:text="${message_error}"></div>
+				<div th:if="${form_errors != null and !#lists.isEmpty(form_errors)}" class="alert alert-danger alert-flash" id="formErrors">
+					<strong>Le formulaire contient des erreurs :</strong>
+					<ul class="mb-0">
+						<li th:each="e : ${form_errors}" th:text="${e}">Erreur</li>
+					</ul>
+				</div>
 				<div th:if="${message_success != null}" class="alert alert-success alert-flash" th:text="${message_success}"></div>
 
 				<form th:object="${userDTO}" th:action="@{/appuser/new}" method="post" id="userForm" novalidate>
@@ -206,8 +212,8 @@
 									<input th:field="*{login}" type="text" id="inputLogin"
 										class="form-control form-control-sm"
 										th:classappend="${#fields.hasErrors('login')} ? ' is-invalid' : ''"
-										pattern="^[0-9a-zA-Z]{5,20}$" maxlength="20" required/>
-									<span class="hint">5-20 caractères alphanumériques uniques</span>
+										pattern="^[0-9a-zA-Z]{5,20}$" maxlength="20" th:title="${loginRule}" aria-describedby="loginRule" required/>
+									<span class="hint" id="loginRule" th:text="${loginRule}">L'identifiant doit contenir de 5 à 20 caractères, lettres et chiffres uniquement, sans espace, tiret ni caractère spécial.</span>
 									<div class="invalid-feedback" th:if="${#fields.hasErrors('login')}" th:errors="*{login}">Erreur</div>
 								</div>
 								<div class="col-md-6 field">

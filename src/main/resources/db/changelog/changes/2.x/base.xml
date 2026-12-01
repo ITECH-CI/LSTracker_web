@@ -44,6 +44,8 @@
 		relativeToChangelogFile="true" />
 	<include file="./add_procedure_document_table.xml"
 		relativeToChangelogFile="true" />
+	<include file="./add_sample_uuid_constraint.xml"
+		relativeToChangelogFile="true" />
 
 
 
