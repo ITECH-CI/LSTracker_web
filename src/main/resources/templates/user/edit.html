@@ -50,8 +50,11 @@
 	background: #eef2ff;
 	color: #3730a3;
 }
-.form-header .b-active { background: #e9f7ef; color: #167b3a; }
-.form-header .b-locked { background: #fde2e1; color: #9b1c1c; }
+/* Statut du compte : un seul, par priorité (cf. UserStatus) */
+.form-header .st-active { background: #e9f7ef; color: #167b3a; }
+.form-header .st-reset { background: #fff4e5; color: #b45309; }
+.form-header .st-locked { background: #fde2e1; color: #9b1c1c; }
+.form-header .st-disabled { background: #f3f4f6; color: #6b7280; }
 .form-header .header-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 
 /* ===== Section cards ===== */
@@ -197,9 +200,13 @@
 							<strong th:if="${userDTO?.login}" th:text="'@' + ${userDTO.login}">@login</strong>
 						</div>
 						<div class="badges">
-							<span class="badge-pill b-active" th:if="${userDTO?.active}"><i class="fas fa-check-circle"></i> Actif</span>
-							<span class="badge-pill" th:if="${userDTO?.active == false}" style="background:#f3f4f6; color:#6b7280;"><i class="fas fa-times-circle"></i> Inactif</span>
-							<span class="badge-pill b-locked" th:if="${userDTO?.locked}"><i class="fas fa-lock"></i> Verrouillé</span>
+							<span th:if="${userStatus != null}" id="userStatus" class="badge-pill" th:classappend="${userStatus.cssClass}"
+								th:title="${userStatusTooltip}">
+								<i class="fas" th:classappend="${userStatus.name() == 'DISABLED'} ? 'fa-times-circle'
+									: (${userStatus.name() == 'LOCKED'} ? 'fa-lock'
+									: (${userStatus.name() == 'PASSWORD_RESET'} ? 'fa-key' : 'fa-check-circle'))"></i>
+								<span th:text="${userStatus.label}">Actif</span>
+							</span>
 						</div>
 					</div>
 					<div class="header-actions ms-auto">

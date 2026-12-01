@@ -82,16 +82,16 @@ public class AppUserServiceImpl implements AppUserService, ApplicationListener<A
 	public org.springframework.data.domain.Page<java.util.Map<String, Object>> findUsersAdvanced(
 			org.springframework.data.domain.Pageable pageable,
 			String searchText, java.util.List<String> roles, boolean rolesActive,
-			Boolean activeFlag, Boolean lockedFlag,
+			String status,
 			Integer regionId, Integer districtId, Integer labId) {
 		try {
 			java.util.List<String> effectiveRoles = (rolesActive && roles != null && !roles.isEmpty())
 					? roles : java.util.List.of("__none__");
 			return appuserRepo.findUsersAdvanced(pageable, searchText, effectiveRoles, rolesActive,
-					activeFlag, lockedFlag, regionId, districtId, labId);
+					status, regionId, districtId, labId);
 		} catch (Exception ex) {
-			log.error("findUsersAdvanced failed (search={}, roles={}, active={}, locked={}, region={}, district={}, lab={}): {}",
-					searchText, roles, activeFlag, lockedFlag, regionId, districtId, labId, ex.getMessage(), ex);
+			log.error("findUsersAdvanced failed (search={}, roles={}, status={}, region={}, district={}, lab={}): {}",
+					searchText, roles, status, regionId, districtId, labId, ex.getMessage(), ex);
 			return org.springframework.data.domain.Page.empty(pageable);
 		}
 	}

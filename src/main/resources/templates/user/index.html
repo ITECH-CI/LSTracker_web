@@ -78,9 +78,11 @@
 	border-radius: 1rem;
 	white-space: nowrap;
 }
-.b-active { background: #e9f7ef; color: #167b3a; }
-.b-inactive { background: #f3f4f6; color: #6b7280; }
-.b-locked { background: #fde2e1; color: #9b1c1c; }
+/* Statut du compte : un seul, par priorité (cf. UserStatus) */
+.st-active { background: #e9f7ef; color: #167b3a; }
+.st-reset { background: #fff4e5; color: #b45309; }
+.st-locked { background: #fde2e1; color: #9b1c1c; }
+.st-disabled { background: #f3f4f6; color: #6b7280; }
 
 /* Role pill */
 .role-pill {
@@ -191,27 +193,13 @@ table#tab_users tbody tr:hover { background: #fafcff; }
 								</select>
 							</div>
 
-							<!-- Toggles statut -->
+							<!-- Statut du compte (un seul, par priorité) -->
 							<div class="filter-group">
-								<label class="form-label">Statut du compte</label>
-								<div class="toggle-row">
-									<span><i class="fas fa-check-circle text-success me-1"></i>Actifs uniquement</span>
-									<div class="form-check form-switch">
-										<input class="form-check-input" type="checkbox" id="toggleActive"/>
-									</div>
-								</div>
-								<div class="toggle-row">
-									<span><i class="fas fa-times-circle text-secondary me-1"></i>Inactifs uniquement</span>
-									<div class="form-check form-switch">
-										<input class="form-check-input" type="checkbox" id="toggleInactive"/>
-									</div>
-								</div>
-								<div class="toggle-row">
-									<span><i class="fas fa-lock text-danger me-1"></i>Verrouillés uniquement</span>
-									<div class="form-check form-switch">
-										<input class="form-check-input" type="checkbox" id="toggleLocked"/>
-									</div>
-								</div>
+								<label class="form-label" for="filter_status">Statut du compte</label>
+								<select class="form-select form-select-sm select2-single" id="filter_status">
+									<option value=""></option>
+									<option th:each="st : ${userStatuses}" th:value="${st.name()}" th:text="${st.label}"></option>
+								</select>
 							</div>
 
 						</div>
@@ -310,16 +298,6 @@ table#tab_users tbody tr:hover { background: #fafcff; }
 		$('.select2-single').select2({ width: '100%', allowClear: true, placeholder: 'Tous' });
 		$('.select2-multi').select2({ width: '100%', allowClear: true, placeholder: 'Sélectionner' });
 
-		// Mutually exclusive Active/Inactive toggles
-		$('#toggleActive').on('change', function() {
-			if (this.checked) $('#toggleInactive').prop('checked', false);
-			reload();
-		});
-		$('#toggleInactive').on('change', function() {
-			if (this.checked) $('#toggleActive').prop('checked', false);
-			reload();
-		});
-
 		const table = $('#tab_users').DataTable({
 			processing: true,
 			serverSide: true,
@@ -333,9 +311,7 @@ table#tab_users tbody tr:hover { background: #fafcff; }
 					d.region = $('#filter_region').val() || null;
 					d.district = $('#filter_district').val() || null;
 					d.lab = $('#filter_lab').val() || null;
-					if ($('#toggleActive').is(':checked')) d.active = true;
-					else if ($('#toggleInactive').is(':checked')) d.active = false;
-					if ($('#toggleLocked').is(':checked')) d.locked = true;
+					d.status = $('#filter_status').val() || null;
 				},
 				dataSrc: 'data',
 				traditional: true
@@ -376,13 +352,12 @@ table#tab_users tbody tr:hover { background: #fafcff; }
 		window.reloadUsers = reload;
 
 		const debouncedReload = debounce(reload, 300);
-		$('#filter_role, #filter_region, #filter_district, #filter_lab, #toggleLocked').on('change', reload);
+		$('#filter_role, #filter_region, #filter_district, #filter_lab, #filter_status').on('change', reload);
 		$('#searchText, #quickSearch').on('input', debouncedReload);
 		$('#btnReload').on('click', reload);
 		$('#btnResetAll').on('click', function() {
 			$('#searchText, #quickSearch').val('');
-			$('#filter_role, #filter_region, #filter_district, #filter_lab').val(null).trigger('change.select2');
-			$('#toggleActive, #toggleInactive, #toggleLocked').prop('checked', false);
+			$('#filter_role, #filter_region, #filter_district, #filter_lab, #filter_status').val(null).trigger('change.select2');
 			reload();
 		});
 	});
@@ -409,12 +384,18 @@ table#tab_users tbody tr:hover { background: #fafcff; }
 		return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear()
 			+ ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 	}
+	// Un seul statut par compte, calculé par le serveur (UserStatus) : désactivé,
+	// sinon verrouillé, sinon mot de passe à changer, sinon actif.
+	const STATUS_STYLE = {
+		DISABLED: { css: 'st-disabled', icon: 'fa-times-circle' },
+		LOCKED: { css: 'st-locked', icon: 'fa-lock' },
+		PASSWORD_RESET: { css: 'st-reset', icon: 'fa-key' },
+		ACTIVE: { css: 'st-active', icon: 'fa-check-circle' }
+	};
 	function renderStatus(data, type, row) {
-		let html = '';
-		if (row.is_active) html += '<span class="badge-status b-active"><i class="fas fa-check-circle"></i> Actif</span> ';
-		else html += '<span class="badge-status b-inactive"><i class="fas fa-times-circle"></i> Inactif</span> ';
-		if (row.is_locked) html += '<span class="badge-status b-locked"><i class="fas fa-lock"></i> Verrouillé</span>';
-		return html;
+		const style = STATUS_STYLE[row.status] || STATUS_STYLE.ACTIVE;
+		return '<span class="badge-status ' + style.css + '" title="' + escapeHtml(row.status_tooltip || '') + '">'
+			+ '<i class="fas ' + style.icon + '"></i> ' + escapeHtml(row.status_label || '') + '</span>';
 	}
 	function renderActions(data, type, row) {
 		if (!window.LST_CAN_WRITE) return ''; // consultation seule
