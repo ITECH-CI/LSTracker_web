@@ -187,6 +187,12 @@
 
 				<!-- Flash messages -->
 				<div th:if="${message_error != null}" class="alert alert-danger" th:text="${message_error}"></div>
+				<div th:if="${form_errors != null and !#lists.isEmpty(form_errors)}" class="alert alert-danger" id="formErrors">
+					<strong>Le formulaire contient des erreurs :</strong>
+					<ul class="mb-0">
+						<li th:each="e : ${form_errors}" th:text="${e}">Erreur</li>
+					</ul>
+				</div>
 				<div th:if="${message_success != null}" class="alert alert-success" th:text="${message_success}"></div>
 
 				<form th:object="${user}" th:action="@{/appuser/profile/edit}" method="post" id="profileForm">
@@ -208,8 +214,10 @@
 									<label for="inputContact">Téléphone</label>
 									<input th:field="*{phoneContact}" type="text" id="inputContact"
 										class="form-control form-control-sm"
+										th:classappend="${#fields.hasErrors('phoneContact')} ? ' is-invalid' : ''"
 										pattern="^((00225)?|(\+225)?)([\d]{10})$"
 										required/>
+									<div class="invalid-feedback" th:if="${#fields.hasErrors('phoneContact')}" th:errors="*{phoneContact}">Erreur</div>
 								</div>
 							</div>
 							<div class="row">

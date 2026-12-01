@@ -189,6 +189,12 @@
 
 				<!-- Flash messages -->
 				<div th:if="${message_error != null}" class="alert alert-danger alert-flash" th:text="${message_error}"></div>
+				<div th:if="${form_errors != null and !#lists.isEmpty(form_errors)}" class="alert alert-danger alert-flash" id="formErrors">
+					<strong>Le formulaire contient des erreurs :</strong>
+					<ul class="mb-0">
+						<li th:each="e : ${form_errors}" th:text="${e}">Erreur</li>
+					</ul>
+				</div>
 				<div th:if="${message_success != null}" class="alert alert-success alert-flash" th:text="${message_success}"></div>
 
 				<form th:object="${userDTO}" th:action="@{/appuser/new}" method="post" id="userForm" novalidate>

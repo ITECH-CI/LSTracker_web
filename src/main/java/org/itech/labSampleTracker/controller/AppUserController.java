@@ -151,7 +151,8 @@ public class AppUserController extends BaseController {
 	public String createAppUser(@Valid UserDTO userDTO, BindingResult result, Model model) {
 		prepareUserForm(model, null);
 		if (result.hasErrors()) {
-			model.addAttribute("message_error", result.getAllErrors());
+			// Message de chaque champ, sous le champ et en résumé en tête.
+			model.addAttribute("form_errors", org.itech.labSampleTracker.helper.FormErrors.messages(result));
 			return "user/new";
 		}
 		String ruleError = superAdminRuleError(currentIsSuperAdmin(), null, userDTO.getRole());
@@ -545,11 +546,16 @@ public class AppUserController extends BaseController {
 
 	@PostMapping("/profile/edit")
 	@PreAuthorize("isAuthenticated()")
-	public String editProfile(Model model, @Valid ProfileDTO user) {
+	public String editProfile(Model model, @Valid @ModelAttribute("user") ProfileDTO user, BindingResult result) {
 		if (!this.isGlobalRole()) {
 			if (!Objects.equals(this.getCurrentUserId(), user.getId())) {
 				throw new AccessDeniedException("Impossible de modifier les informations de cet utilisateur");
 			}
+		}
+		if (result.hasErrors()) {
+			// Retour au formulaire, avec le message de chaque champ en erreur.
+			model.addAttribute("form_errors", org.itech.labSampleTracker.helper.FormErrors.messages(result));
+			return "user/profile";
 		}
 		appUser = new AppUser();
 		try {
