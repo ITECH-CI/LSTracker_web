@@ -4,7 +4,7 @@
 	xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6">
 
 <head th:replace="~{fragments/header :: head}">
-<title>Modifier le type d'échantillon</title>
+<title>Modifier la nature du bilan</title>
 </head>
 
 <body class="sb-nav-fixed">
@@ -74,13 +74,13 @@
 	<div class="d-flex" id="wrapper">
 		<div id="page-content-wrapper">
 
-			<div th:insert="~{fragments/header :: header(content='Modifier le type d\'échantillon', module='sampletype')}"></div>
+			<div th:insert="~{fragments/header :: header(content='Modifier la nature du bilan', module='sampletype')}"></div>
 
 			<div class="container-fluid py-3 form-wrap">
 
 				<div class="form-header">
 					<div>
-						<h1><i class="fas fa-vial"></i>Modifier le type d'échantillon</h1>
+						<h1><i class="fas fa-vial"></i>Modifier la nature du bilan</h1>
 						<div class="meta">
 							ID : <strong th:text="${sampletype?.id}">-</strong>
 						</div>
@@ -91,7 +91,7 @@
 						</a>
 						<a th:href="@{'/sampletype/delete/' + ${sampletype?.id}}"
 							class="btn btn-sm btn-outline-danger ms-2"
-							onclick="return confirm('Supprimer ce type d\'échantillon ?');">
+							onclick="return confirm('Supprimer cette nature du bilan ?');">
 							<i class="fas fa-trash-alt me-1"></i> Supprimer
 						</a>
 					</div>
@@ -108,16 +108,23 @@
 						<div class="section-body">
 							<div class="row">
 								<div class="col-md-12 field">
-									<label for="inputSampleTypeName">Nom du type <span class="req">*</span></label>
+									<label for="inputSampleTypeName">Code <span class="req">*</span></label>
 									<input th:field="*{name}" type="text" id="inputSampleTypeName"
 										class="form-control form-control-sm" maxlength="50" required/>
 								</div>
 							</div>
 							<div class="row">
 								<div class="col-md-12 field">
-									<label for="inputSampleTypeDescription">Description</label>
+									<label for="inputSampleTypeDescription">Libellé</label>
 									<input th:field="*{description}" type="text" id="inputSampleTypeDescription"
 										class="form-control form-control-sm" maxlength="100"/>
+								</div>
+							</div>
+							<div class="row">
+								<div class="col-md-12 field">
+									<label for="inputSampleTypeOrder">Ordre d'affichage</label>
+									<input th:field="*{displayOrder}" type="number" id="inputSampleTypeOrder"
+										class="form-control form-control-sm" min="0" step="1"/>
 								</div>
 							</div>
 							<div class="row">
@@ -126,9 +133,9 @@
 									<div class="form-check">
 										<input th:field="*{isActive}" type="checkbox" id="inputSampleTypeIsActive"
 											class="form-check-input"/>
-										<label class="form-check-label" for="inputSampleTypeIsActive">Actif</label>
+										<label class="form-check-label" for="inputSampleTypeIsActive">Active</label>
 									</div>
-									<div class="hint">Un type inactif n'apparaît plus dans les listes de saisie.</div>
+									<div class="hint">Une nature désactivée n'est plus proposée à la saisie.</div>
 								</div>
 							</div>
 						</div>
@@ -146,13 +153,13 @@
 									<span class="count-pill" th:text="${sample_count != null ? sample_count : 0}">0</span>
 								</div>
 								<div class="hint" th:if="${sample_count != null and sample_count > 0}">
-									Ce type est utilisé par
+									Cette nature est utilisée par
 									<strong th:text="${sample_count}">0</strong>
-									échantillon(s) : il ne pourra pas être supprimé. Désactivez-le plutôt
-									pour le retirer des listes de saisie.
+									échantillon(s) : elle ne pourra pas être supprimée. Désactivez-la plutôt
+									pour la retirer des listes de saisie.
 								</div>
 								<div class="hint" th:unless="${sample_count != null and sample_count > 0}">
-									Aucun échantillon n'utilise ce type : il peut être supprimé.
+									Aucun échantillon n'utilise cette nature : elle peut être supprimée.
 								</div>
 							</div>
 						</div>

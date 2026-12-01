@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:th="http://www.thymeleaf.org"
+	xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6">
+
+<head th:replace="~{fragments/header :: head}">
+<title>Nature du prélèvement</title>
+</head>
+
+<body class="sb-nav-fixed">
+
+<style>
+.form-wrap { max-width: 900px; margin: 0 auto; padding-bottom: 5rem; }
+.form-header {
+	display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;
+	padding: 1rem 1.25rem; background: #fff; border: 1px solid #e6e9f3; border-radius: 6px;
+	margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.03);
+}
+.form-header h1 { font-size: 1.05rem; margin: 0; color: #1f2937; font-weight: 600; }
+.form-header h1 i { color: #4f46e5; margin-right: .35rem; }
+.section-card {
+	background: #fff; border: 1px solid #e6e9f3; border-radius: 6px;
+	margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.03);
+}
+.section-card .section-body { padding: 1.25rem; }
+.field { margin-bottom: .75rem; }
+.field label {
+	display: block; font-size: .72rem; text-transform: uppercase; font-weight: 600;
+	color: #6b7280; letter-spacing: .03em; margin-bottom: .25rem;
+}
+.field label .req { color: #dc2626; }
+.field .form-check label {
+	text-transform: none; font-size: .85rem; color: #374151; font-weight: 500;
+	letter-spacing: 0; margin-bottom: 0; display: inline-block;
+}
+.field .hint { font-size: .75rem; color: #6b7280; margin-top: .2rem; }
+.save-bar {
+	background: #f8fafc; border-top: 1px solid #e6e9f3; padding: .85rem 1.25rem; margin-top: .5rem;
+	border-radius: 6px; display: flex; justify-content: flex-end; gap: .5rem;
+}
+</style>
+
+	<div class="d-flex" id="wrapper">
+		<div id="page-content-wrapper">
+			<div th:insert="~{fragments/header :: header(content='Nature du prélèvement', module='samplenature')}"></div>
+
+			<div class="container-fluid py-3 form-wrap">
+				<div class="form-header">
+					<h1><i class="fas fa-tint"></i>
+						<span th:text="${nature.id == null} ? 'Nouvelle nature du prélèvement' : 'Modifier la nature du prélèvement'">Nature</span>
+					</h1>
+					<div class="ms-auto">
+						<a th:href="@{/samplenature}" class="btn btn-sm btn-outline-secondary">
+							<i class="fas fa-arrow-left me-1"></i> Retour à la liste
+						</a>
+					</div>
+				</div>
+
+				<div th:if="${message_error != null}" class="alert alert-danger" th:text="${message_error}"></div>
+				<div th:if="${sample_count != null and sample_count > 0}" class="alert alert-info small">
+					Utilisée par <strong th:text="${sample_count}">0</strong> échantillon(s). Modifier le code ne change pas
+					les échantillons déjà saisis ; pour ne plus la proposer, désactivez-la.
+				</div>
+
+				<form th:action="${nature.id == null} ? @{/samplenature/new} : @{'/samplenature/update/' + ${nature.id}}"
+					method="post" id="natureForm">
+					<div class="section-card">
+						<div class="section-body">
+							<div class="row">
+								<div class="col-md-6 field">
+									<label for="inputCode">Code <span class="req">*</span></label>
+									<input name="code" th:value="${nature.code}" type="text" id="inputCode"
+										class="form-control form-control-sm" maxlength="50" required/>
+									<div class="hint">Valeur transmise par le mobile, enregistrée en majuscules.</div>
+								</div>
+								<div class="col-md-6 field">
+									<label for="inputLabel">Libellé <span class="req">*</span></label>
+									<input name="label" th:value="${nature.label}" type="text" id="inputLabel"
+										class="form-control form-control-sm" maxlength="100" required/>
+								</div>
+							</div>
+							<div class="row">
+								<div class="col-md-6 field">
+									<label for="inputOrder">Ordre d'affichage</label>
+									<input name="displayOrder" th:value="${nature.displayOrder}" type="number" id="inputOrder"
+										class="form-control form-control-sm" min="0" step="1"/>
+								</div>
+								<div class="col-md-6 field">
+									<label>Statut</label>
+									<div class="form-check">
+										<input name="isActive" value="true" th:checked="${nature.isActive == null or nature.isActive}"
+											type="checkbox" id="inputActive" class="form-check-input"/>
+										<label class="form-check-label" for="inputActive">Active</label>
+									</div>
+									<div class="hint">Une nature désactivée n'est plus proposée à la saisie.</div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<div class="save-bar">
+						<a th:href="@{/samplenature}" class="btn btn-outline-secondary">Annuler</a>
+						<button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i> Enregistrer</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	</div>
+
+	<footer class="py-4 bg-light mt-auto" th:insert="~{fragments/footer :: footer}"></footer>
+	<script th:src="@{/webjars/jquery/3.6.0/jquery.min.js}"></script>
+	<script th:src="@{/webjars/bootstrap/5.1.3/js/bootstrap.bundle.min.js}"></script>
+	<script th:src="@{/webjars/font-awesome/5.15.4/js/all.js}"></script>
+</body>
+</html>
