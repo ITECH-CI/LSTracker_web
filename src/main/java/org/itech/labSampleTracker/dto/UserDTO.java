@@ -19,7 +19,7 @@ public class UserDTO {
 	private Integer id;
 	private String lastName;
 	private String firstName;
-	@Pattern(regexp = "^[0-9a-zA-Z]{5,20}$", message = "Doit contenir au moins 5 caractères")
+	@Pattern(regexp = LoginRule.PATTERN, message = LoginRule.MESSAGE)
 	private String login;
 	@Pattern(regexp = "^((00225)?|(\\+225)?)([\\d]{10})$", message = "Numéro de phone invalide !")
 	private String phoneContact;

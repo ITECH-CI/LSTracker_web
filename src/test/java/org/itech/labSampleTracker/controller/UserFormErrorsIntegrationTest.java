@@ -101,4 +101,41 @@ class UserFormErrorsIntegrationTest {
 		assertFalse(html.contains("Field error"));
 		assertFalse(html.contains("Modification effectuée avec succès"));
 	}
+
+	static final String RULE = "L'identifiant doit contenir de 5 à 20 caractères, lettres et chiffres uniquement, "
+			+ "sans espace, tiret ni caractère spécial.";
+
+	@Test
+	void laRegleDeLIdentifiantEstAfficheeAvantSaisie() throws Exception {
+		String html = page(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/appuser/new"));
+		assertTrue(html.contains(RULE), "aide sous le champ");
+		assertFalse(html.contains("Le formulaire contient des erreurs"));
+	}
+
+	@Test
+	void identifiantAvecTiretBasRefuseAvecLaRegle() throws Exception {
+		String html = page(newUser("agent_01", nextPhone()));
+		int field = html.indexOf("id=\"inputLogin\"");
+		int feedback = html.indexOf("invalid-feedback", field);
+		assertTrue(feedback > field && html.substring(feedback, feedback + 300).contains(RULE),
+				"message de la règle sous le champ");
+		assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM app_user WHERE login = 'agent_01'", Map.of(),
+				Integer.class));
+	}
+
+	@Test
+	void identifiantTropCourtOuTropLongRefuse() throws Exception {
+		assertTrue(page(newUser("abcd", nextPhone())).contains(RULE));
+		assertTrue(page(newUser("a23456789012345678901", nextPhone())).contains(RULE));
+	}
+
+	@Test
+	void unCompteDeCinqCaracteresPeutModifierSonProfil() throws Exception {
+		assertTrue(page(newUser("agent", nextPhone())).contains("Ajout effectué avec succès"));
+		int id = jdbc.queryForObject("SELECT id FROM app_user WHERE login = 'agent'", Map.of(), Integer.class);
+		String html = page(post("/appuser/profile/edit").param("id", String.valueOf(id)).param("login", "agent")
+				.param("phoneContact", nextPhone()).param("lastName", "Agent").param("firstName", "Test"));
+		assertFalse(html.contains(RULE), "règle du profil alignée sur 5 caractères");
+		assertTrue(html.contains("Modification effectuée avec succès"));
+	}
 }

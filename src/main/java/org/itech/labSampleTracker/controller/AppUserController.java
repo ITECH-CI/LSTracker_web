@@ -143,6 +143,7 @@ public class AppUserController extends BaseController {
 		model.addAttribute("userTypes", UserType.values());
 		model.addAttribute("userRoles", UserRole.assignable(currentIsSuperAdmin(), editedRole));
 		model.addAttribute("userLevels", UserLevel.values());
+		model.addAttribute("loginRule", org.itech.labSampleTracker.dto.LoginRule.MESSAGE);
 		model.addAttribute("regions", regionService.getRegionIdAndName());
 		model.addAttribute("districts", districtService.getDistrictIdAndNames());
 	}
