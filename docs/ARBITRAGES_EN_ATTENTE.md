@@ -166,6 +166,23 @@ contrôle des dates, résultats prêts en lot, droits du biologiste).
 **À décider** : les rattacher au présent contrat, ou à une expression de
 besoin distincte comme le prévoit le cahier.
 
+### 11. Nature du prélèvement absente
+
+Nature du prélèvement : absente sur 100 % des échantillons de 2024 et 73 % de
+ceux de 2025 (champ introduit en cours d'année 2025), puis 4,6 % en 2026. Les
+cas de 2026 viennent tous du mobile (aucun du web), de téléphones restés sur
+une version antérieure à la nature obligatoire : Korhogo1 (68 % des cas, mis à
+jour mi-octobre), Rider7, et deux nouveaux convoyeurs équipés en octobre d'un
+ancien APK. Depuis fin novembre, plus aucun cas. On laisse l'historique en
+l'état, sans déduire la nature à partir du type. Pour la 2.3.0 : version
+minimale imposée à la synchronisation, et suivi des versions par compte.
+
+### 12. Dates aberrantes
+
+Dates aberrantes : environ 394 échantillons ont une année hors plage (avant
+2024 ou dans le futur). Ils sont exclus des durées depuis la 2.2.4. Leur
+correction dans la base reste à décider.
+
 ---
 
 ## Engagé sans attendre d'arbitrage — réalisé le 23/09
