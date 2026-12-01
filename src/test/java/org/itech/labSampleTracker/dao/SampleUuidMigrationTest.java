@@ -138,4 +138,13 @@ class SampleUuidMigrationTest {
 		assertEquals(0, duplicates.queryForObject("SELECT COUNT(*) FROM databasechangelog "
 				+ "WHERE id = '013-sample-uuid-unique'", Map.of(), Integer.class), "à retenter au prochain démarrage");
 	}
+
+	@Test
+	void unAvertissementSignaleLesDoublonsAuDemarrage() {
+		String warning = org.itech.labSampleTracker.config.SampleUuidDuplicatesCheck.warning(duplicates).orElseThrow();
+		assertTrue(warning.startsWith("1 uuid d'échantillon portés par plusieurs échantillons"), warning);
+		assertTrue(warning.contains("DOUBLON (échantillons "), warning);
+		assertTrue(org.itech.labSampleTracker.config.SampleUuidDuplicatesCheck.warning(clean).isEmpty(),
+				"aucun avertissement sans doublon");
+	}
 }
