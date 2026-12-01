@@ -372,8 +372,12 @@ public class SampleController {
 			BeanUtils.copyProperties(oldSample, candidate);
 			BeanUtils.copyProperties(sampleToUpdate, candidate, "id", "version", "uuid", "createdAt",
 					"sampleRetrievingId");
+			Date collectedOn = candidate.getPickupDate() != null ? candidate.getPickupDate()
+					: (candidate.getSampleRetrieving() != null ? candidate.getSampleRetrieving().getSampleRetrieveDate()
+							: null);
 			dateEntryWindow.firstWebError(DateEntryWindow.changed(DateEntryWindow.stepDates(oldSample),
-					DateEntryWindow.stepDates(candidate))).ifPresent(message -> {
+					DateEntryWindow.stepDates(candidate)), candidate.getCollectionDate(), collectedOn)
+					.ifPresent(message -> {
 						throw new IllegalArgumentException(message);
 					});
 			SampleDateValidator.validate(candidate);

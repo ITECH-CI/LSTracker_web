@@ -130,7 +130,12 @@ public class SampleSyncService {
 			// refusées (saisie hors ligne parfois tardive).
 			final Map<String, Date> enteredDates = DateEntryWindow.changed(before == null ? null : datesOf(before),
 					datesOf(requested));
-			final String dateError = dateEntryWindow.firstSyncError(enteredDates).orElse(null);
+			final Date sampledOn = requested.collection() != null ? requested.collection()
+					: (before != null ? before.collection() : null);
+			final Date collectedOn = requested.pickup() != null ? requested.pickup()
+					: (before != null && before.pickup() != null ? before.pickup()
+							: DateUtils.parseIsoDateTimeOrNull(it.getCreated_at()));
+			final String dateError = dateEntryWindow.firstSyncError(enteredDates, sampledOn, collectedOn).orElse(null);
 			if (dateError != null) {
 				response.getRejected().add(new SamplePushResponse.Rejected(it.getUuid(),
 						SamplePushResponse.Rejected.DATE_OUT_OF_WINDOW, dateError));
@@ -262,7 +267,7 @@ public class SampleSyncService {
 			// Dates antérieures à la fenêtre de saisie : acceptées, journalisées et
 			// inscrites dans la liste des dates à vérifier.
 			for (Map.Entry<String, Date> d : enteredDates.entrySet()) {
-				if (dateEntryWindow.beforeWindow(d.getValue())) {
+				if (dateEntryWindow.beforeWindow(d.getKey(), d.getValue())) {
 					dateReviewRepo.recordOutsideWindow(s.getId(), d.getKey(), d.getValue(), dateEntryWindow.days(),
 							user != null ? user.getId() : null);
 					log.warn("sync.push date antérieure à la fenêtre de {} jours (user={}, uuid={}) : {} = {}",
@@ -358,8 +363,8 @@ public class SampleSyncService {
 	/** Dates d'étape de l'état serveur, sous les mêmes noms que {@link #datesOf(SampleTransitionPolicy.Requested)}. */
 	private static Map<String, Date> datesOf(SampleTransitionPolicy.Before b) {
 		Map<String, Date> m = new LinkedHashMap<>();
-		m.put("collecte", b.collection());
-		m.put("ramassage", b.pickup());
+		m.put(DateEntryWindow.SAMPLING, b.collection());
+		m.put(DateEntryWindow.COLLECTION, b.pickup());
 		m.put("dépôt au labo", b.delivered());
 		m.put("acceptation au labo", b.accepted());
 		m.put("fin d'analyse", b.analysisCompleted());
@@ -372,8 +377,8 @@ public class SampleSyncService {
 
 	private static Map<String, Date> datesOf(SampleTransitionPolicy.Requested r) {
 		Map<String, Date> m = new LinkedHashMap<>();
-		m.put("collecte", r.collection());
-		m.put("ramassage", r.pickup());
+		m.put(DateEntryWindow.SAMPLING, r.collection());
+		m.put(DateEntryWindow.COLLECTION, r.pickup());
 		m.put("dépôt au labo", r.delivered());
 		m.put("acceptation au labo", r.accepted());
 		m.put("fin d'analyse", r.analysisCompleted());

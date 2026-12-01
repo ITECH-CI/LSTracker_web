@@ -26,6 +26,10 @@ import org.springframework.stereotype.Component;
  * <li>dans les deux cas, aucune date antérieure au 1er janvier 2024
  * (garde-fou absolu).</li>
  * </ul>
+ * La date de prélèvement est une date clinique (un DBS peut attendre
+ * longtemps au site) : elle échappe à la fenêtre, mais doit être antérieure
+ * ou égale à la date de collecte, postérieure au 1er janvier 2024 et jamais
+ * dans le futur.
  * Seules les dates saisies ou modifiées sont contrôlées : les données
  * existantes ne sont pas remises en cause. N vient de la propriété
  * {@code lstracker.saisie.fenetre-jours} (30 par défaut).
@@ -39,6 +43,12 @@ public class DateEntryWindow {
 	static final Duration SYNC_TOLERANCE = Duration.ofHours(24);
 
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+	/** Noms d'étape de la date de prélèvement (collection_date) et de la date de collecte (pickup_date). */
+	public static final String SAMPLING = "prélèvement";
+	public static final String COLLECTION = "collecte";
+
+	private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
 	private final int days;
 
@@ -60,9 +70,13 @@ public class DateEntryWindow {
 		return syncError(step, value, Instant.now());
 	}
 
-	/** Date acceptée mais antérieure à la fenêtre : à inscrire dans la liste des dates à vérifier. */
-	public boolean beforeWindow(Date value) {
-		return value != null && value.toInstant().isBefore(windowStart(Instant.now(), days, ZoneId.systemDefault()));
+	/**
+	 * Date acceptée mais antérieure à la fenêtre : à inscrire dans la liste des
+	 * dates à vérifier. Jamais pour la date de prélèvement, hors fenêtre.
+	 */
+	public boolean beforeWindow(String step, Date value) {
+		return !SAMPLING.equals(step) && value != null
+				&& value.toInstant().isBefore(windowStart(Instant.now(), days, ZoneId.systemDefault()));
 	}
 
 	static Instant windowStart(Instant now, int days, ZoneId zone) {
@@ -71,7 +85,7 @@ public class DateEntryWindow {
 
 	static Optional<String> webError(String step, Date value, Instant now, int days, ZoneId zone) {
 		Optional<String> impossible = commonError(step, value, now, WEB_TOLERANCE, zone);
-		if (impossible.isPresent()) {
+		if (impossible.isPresent() || SAMPLING.equals(step)) {
 			return impossible;
 		}
 		Instant start = windowStart(now, days, zone);
@@ -109,8 +123,8 @@ public class DateEntryWindow {
 	/** Dates d'étape d'un échantillon, avec le nom de l'étape. */
 	public static Map<String, Date> stepDates(Sample s) {
 		Map<String, Date> m = new LinkedHashMap<>();
-		m.put("collecte", s.getCollectionDate());
-		m.put("ramassage", s.getPickupDate());
+		m.put(SAMPLING, s.getCollectionDate());
+		m.put(COLLECTION, s.getPickupDate());
 		m.put("dépôt au labo relais", s.getDeliverAtHubDate());
 		m.put("acceptation au labo relais", s.getAcceptedAtHubDate());
 		m.put("dépôt au labo", s.getDeliverAtLabDate());
@@ -135,15 +149,37 @@ public class DateEntryWindow {
 		return out;
 	}
 
-	/** Première erreur de saisie web parmi les dates modifiées, ou vide. */
-	public Optional<String> firstWebError(Map<String, Date> changedDates) {
+	/**
+	 * Première erreur de saisie web parmi les dates modifiées, ou vide.
+	 * {@code sampling} et {@code collection} : dates de prélèvement et de
+	 * collecte de l'échantillon après la saisie.
+	 */
+	public Optional<String> firstWebError(Map<String, Date> changedDates, Date sampling, Date collection) {
 		return changedDates.entrySet().stream().map(e -> webError(e.getKey(), e.getValue()))
-				.filter(Optional::isPresent).map(Optional::get).findFirst();
+				.filter(Optional::isPresent).map(Optional::get).findFirst()
+				.or(() -> samplingAfterCollection(changedDates, sampling, collection, ZoneId.systemDefault()));
 	}
 
 	/** Première erreur de synchronisation parmi les dates modifiées, ou vide. */
-	public Optional<String> firstSyncError(Map<String, Date> changedDates) {
+	public Optional<String> firstSyncError(Map<String, Date> changedDates, Date sampling, Date collection) {
 		return changedDates.entrySet().stream().map(e -> syncError(e.getKey(), e.getValue()))
-				.filter(Optional::isPresent).map(Optional::get).filter(Objects::nonNull).findFirst();
+				.filter(Optional::isPresent).map(Optional::get).filter(Objects::nonNull).findFirst()
+				.or(() -> samplingAfterCollection(changedDates, sampling, collection, ZoneId.systemDefault()));
+	}
+
+	/**
+	 * Date de prélèvement postérieure à la date de collecte, contrôlée quand
+	 * l'une des deux est saisie ou modifiée.
+	 */
+	static Optional<String> samplingAfterCollection(Map<String, Date> changedDates, Date sampling,
+			Date collected, ZoneId zone) {
+		if (!changedDates.containsKey(SAMPLING) && !changedDates.containsKey(COLLECTION)) {
+			return Optional.empty();
+		}
+		if (sampling == null || collected == null || sampling.getTime() / 1000 <= collected.getTime() / 1000) {
+			return Optional.empty();
+		}
+		return Optional.of("La date de prélèvement (" + MINUTE.format(sampling.toInstant().atZone(zone))
+				+ ") est postérieure à la date de collecte (" + MINUTE.format(collected.toInstant().atZone(zone)) + ").");
 	}
 }

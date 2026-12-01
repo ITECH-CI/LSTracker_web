@@ -132,7 +132,8 @@ class DateWindowIntegrationTest {
 	@Test
 	void synchronisationDateAncienneAccepteeEtInscriteAVerifier() throws Exception {
 		String uuid = UUID.randomUUID().toString();
-		Map<String, Object> it = item(uuid, OffsetDateTime.now().minusDays(40));
+		Map<String, Object> it = item(uuid, OffsetDateTime.now().minusDays(41));
+		it.put("pickup_date", OffsetDateTime.now().minusDays(40).toString());
 		JsonNode r = push(it);
 		assertEquals(1, r.get("mapped").size(), r.toString());
 		assertEquals(0, r.get("rejected").size());
@@ -146,6 +147,28 @@ class DateWindowIntegrationTest {
 		// Renvoi identique : rien de nouveau à vérifier.
 		assertEquals(1, push(it).get("mapped").size());
 		assertEquals(1, reviews(uuid));
+	}
+
+	@Test
+	void synchronisationDatePrelevementAncienneAccepteeSansInscription() throws Exception {
+		// Date clinique : un DBS peut attendre longtemps au site avant la collecte.
+		String uuid = UUID.randomUUID().toString();
+		Map<String, Object> it = item(uuid, OffsetDateTime.now().minusDays(200));
+		it.put("pickup_date", OffsetDateTime.now().minusHours(2).toString());
+		JsonNode r = push(it);
+		assertEquals(1, r.get("mapped").size(), r.toString());
+		assertEquals(0, reviews(uuid));
+	}
+
+	@Test
+	void synchronisationPrelevementApresLaCollecteRefuse() throws Exception {
+		String uuid = UUID.randomUUID().toString();
+		Map<String, Object> it = item(uuid, OffsetDateTime.now().minusHours(1));
+		it.put("pickup_date", OffsetDateTime.now().minusHours(5).toString());
+		JsonNode r = push(it);
+		assertEquals(0, r.get("mapped").size());
+		assertEquals("DATE_OUT_OF_WINDOW", r.get("rejected").get(0).get("code").asText());
+		assertTrue(r.get("rejected").get(0).get("message").asText().contains("postérieure à la date de collecte"));
 	}
 
 	@Test
@@ -171,8 +194,9 @@ class DateWindowIntegrationTest {
 		assertTrue(old.get("rejected").get(0).get("message").asText().contains("1er janvier 2024"));
 
 		// Tolérance de 24 heures sur les horloges des téléphones.
-		assertEquals(1, push(item(UUID.randomUUID().toString(), OffsetDateTime.now().plusHours(20))).get("mapped")
-				.size());
+		Map<String, Object> clock = item(UUID.randomUUID().toString(), OffsetDateTime.now().minusHours(1));
+		clock.put("pickup_date", OffsetDateTime.now().plusHours(20).toString());
+		assertEquals(1, push(clock).get("mapped").size());
 	}
 
 	@Test
@@ -202,15 +226,18 @@ class DateWindowIntegrationTest {
 	private String editForm(int id, Map<String, String> changes) throws Exception {
 		Map<String, Object> s = jdbc.queryForMap("SELECT sample_type_id, sample_status_id, requester_site_id, "
 				+ "collection_date FROM sample WHERE id = :id", Map.of("id", id));
-		var req = post("/sample/update/" + id).with(user(userDetails.loadUserByUsername("admin"))).with(csrf())
-				.param("id", String.valueOf(id)).param("patientIdentifier", "P-WEB")
-				.param("sampleTypeId", s.get("sample_type_id").toString())
-				.param("sampleStatusId", s.get("sample_status_id").toString())
-				.param("requesterSiteId", s.get("requester_site_id").toString())
-				.param("collectionDate", ((java.sql.Timestamp) s.get("collection_date")).toLocalDateTime().format(FORM))
-				.param("createdAt", LocalDateTime.now().minusDays(20).format(FORM))
-				.param("lastupdatedAt", LocalDateTime.now().minusDays(1).format(FORM));
-		changes.forEach(req::param);
+		Map<String, String> form = new java.util.LinkedHashMap<>();
+		form.put("id", String.valueOf(id));
+		form.put("patientIdentifier", "P-WEB");
+		form.put("sampleTypeId", s.get("sample_type_id").toString());
+		form.put("sampleStatusId", s.get("sample_status_id").toString());
+		form.put("requesterSiteId", s.get("requester_site_id").toString());
+		form.put("collectionDate", ((java.sql.Timestamp) s.get("collection_date")).toLocalDateTime().format(FORM));
+		form.put("createdAt", LocalDateTime.now().minusDays(20).format(FORM));
+		form.put("lastupdatedAt", LocalDateTime.now().minusDays(1).format(FORM));
+		form.putAll(changes); // une valeur modifiée remplace celle du formulaire
+		var req = post("/sample/update/" + id).with(user(userDetails.loadUserByUsername("admin"))).with(csrf());
+		form.forEach(req::param);
 		return mvc.perform(req).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 	}
 
@@ -221,6 +248,17 @@ class DateWindowIntegrationTest {
 		assertTrue(page.contains("Échantillon modifié avec succès"), "modification refusée");
 		assertEquals("LN-WEB-1", jdbc.queryForObject("SELECT lab_number FROM sample WHERE id = :id", Map.of("id", id),
 				String.class));
+	}
+
+	@Test
+	void webDatePrelevementAncienneAccepteeMaisPasApresLaCollecte() throws Exception {
+		int id = oldSample();
+		String page = editForm(id, Map.of("collectionDate", LocalDateTime.now().minusDays(90).format(FORM)));
+		assertTrue(page.contains("Échantillon modifié avec succès"), "prélèvement ancien refusé");
+
+		jdbc.update("UPDATE sample SET pickup_date = now() - interval '10 days' WHERE id = :id", Map.of("id", id));
+		String after = editForm(id, Map.of("collectionDate", LocalDateTime.now().minusDays(5).format(FORM)));
+		assertTrue(after.contains("postérieure à la date de collecte"), "message absent");
 	}
 
 	@Test

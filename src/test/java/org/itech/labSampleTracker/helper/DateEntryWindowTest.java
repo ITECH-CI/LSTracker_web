@@ -78,4 +78,30 @@ class DateEntryWindowTest {
 		assertEquals(Map.of("fin d'analyse", now), DateEntryWindow.changed(before, after));
 		assertEquals(2, DateEntryWindow.changed(null, after).size(), "échantillon nouveau : toutes ses dates");
 	}
+
+	@Test
+	void laDatePrelevementEchappeALaFenetreMaisPasAuxDatesImpossibles() {
+		Date veryOld = at(LocalDateTime.of(2024, 3, 1, 8, 0));
+		assertTrue(DateEntryWindow.webError(DateEntryWindow.SAMPLING, veryOld, NOW, 30, ZONE).isEmpty());
+		assertTrue(DateEntryWindow.webError(DateEntryWindow.SAMPLING, at(LocalDateTime.of(2023, 12, 1, 8, 0)), NOW, 30,
+				ZONE).orElseThrow().endsWith("est antérieure au 1er janvier 2024."));
+		assertTrue(DateEntryWindow.webError(DateEntryWindow.SAMPLING, in(Duration.ofHours(1)), NOW, 30, ZONE)
+				.orElseThrow().endsWith("est dans le futur."));
+	}
+
+	@Test
+	void laDatePrelevementNeSuitPasLaDateDeCollecte() {
+		Date collected = at(LocalDateTime.of(2026, 11, 20, 9, 0));
+		Map<String, Date> sampling = Map.of(DateEntryWindow.SAMPLING, at(LocalDateTime.of(2026, 11, 20, 10, 0)));
+		assertEquals("La date de prélèvement (20/11/2026 10:00) est postérieure à la date de collecte (20/11/2026 09:00).",
+				DateEntryWindow.samplingAfterCollection(sampling, sampling.get(DateEntryWindow.SAMPLING), collected, ZONE)
+						.orElseThrow());
+		assertTrue(DateEntryWindow.samplingAfterCollection(sampling, collected, collected, ZONE).isEmpty(), "égale");
+		// Collecte modifiée seule : le prélèvement enregistré est comparé.
+		Map<String, Date> collection = Map.of(DateEntryWindow.COLLECTION, collected);
+		assertTrue(DateEntryWindow.samplingAfterCollection(collection, at(LocalDateTime.of(2026, 11, 21, 8, 0)),
+				collected, ZONE).isPresent());
+		assertTrue(DateEntryWindow.samplingAfterCollection(Map.of(), at(LocalDateTime.of(2026, 11, 21, 8, 0)),
+				collected, ZONE).isEmpty(), "rien de saisi");
+	}
 }
