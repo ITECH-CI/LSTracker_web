@@ -70,7 +70,8 @@ public final class SampleTransitionPolicy {
 		COLLECTION("collecte", false), DEPOSIT("dépôt au laboratoire", false),
 		RESULT_COLLECTION("récupération des résultats", false), RESULT_DELIVERY("remise des résultats", false),
 		ACCEPTANCE("acceptation", true), REJECTION("rejet", true), ANALYSIS_DONE("fin d'analyse", true),
-		ANALYSIS_FAILED("analyse échouée", true), RESULT_READY("résultat prêt", true);
+		ANALYSIS_FAILED("analyse échouée", true), RESULT_READY("résultat prêt", true),
+		TRANSFER("transfert vers un autre laboratoire", true);
 
 		final String label;
 		final boolean laboratory;

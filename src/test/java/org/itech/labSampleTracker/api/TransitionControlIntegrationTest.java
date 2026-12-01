@@ -328,6 +328,7 @@ class TransitionControlIntegrationTest {
 		endpoints.put("reject_sample", true);
 		endpoints.put("analysis_done", true);
 		endpoints.put("analysis_failed", true);
+		endpoints.put("transfer_sample", true);
 		List<Arguments> out = new ArrayList<>();
 		endpoints.forEach((endpoint, laboratory) -> {
 			out.add(Arguments.of("convoyeur", endpoint, !laboratory));

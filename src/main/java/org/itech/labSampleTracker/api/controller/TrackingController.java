@@ -208,6 +208,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/transfer_sample")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> transferSample(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.TRANSFER);
 		try {
 			Lab destinationLab = labService.getOne(collectedSample.getDestinationLabId());
 			if (ObjectUtils.isEmpty(destinationLab)) {

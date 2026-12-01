@@ -51,7 +51,8 @@ class SampleTransitionPolicyTest {
 			assertFalse(allowed(Profile.CONSULTATION, step), "consultation " + step);
 			assertEquals(step.isLaboratory(), allowed(Profile.LABORATORY, step), "labo " + step);
 		}
-		assertEquals(Set.of(Step.ACCEPTANCE, Step.REJECTION, Step.ANALYSIS_DONE, Step.ANALYSIS_FAILED, Step.RESULT_READY),
+		assertEquals(Set.of(Step.ACCEPTANCE, Step.REJECTION, Step.ANALYSIS_DONE, Step.ANALYSIS_FAILED, Step.RESULT_READY,
+				Step.TRANSFER),
 				EnumSet.copyOf(java.util.Arrays.stream(Step.values()).filter(Step::isLaboratory).toList()));
 	}
 
@@ -149,5 +150,12 @@ class SampleTransitionPolicyTest {
 		assertFalse(SampleTransitionPolicy.goesBack("ACCEPTED_AT_HUB", "INCONNU"));
 	}
 
-
+	@Test
+	void leTransfertEstReserveAuLaboratoireEtAuxAdministrateurs() {
+		assertTrue(allowed(Profile.LABORATORY, Step.TRANSFER));
+		assertTrue(allowed(Profile.ADMIN, Step.TRANSFER));
+		assertEquals("Étape réservée au laboratoire (transfert vers un autre laboratoire) : refusée pour un compte convoyeur.",
+				SampleTransitionPolicy.refusal(Profile.CONVEYOR, null, EnumSet.of(Step.TRANSFER)).orElseThrow());
+		assertFalse(allowed(Profile.CONSULTATION, Step.TRANSFER));
+	}
 }
