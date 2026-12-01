@@ -1,6 +1,40 @@
 # Changelog — LabSampleTracker (web + backend)
 
+La version 2.2.4 (2026-12-01) s'accompagne de l'application mobile 2.2.4+11 (build 11), dont le détail figure dans le CHANGELOG du dépôt mobile.
+
 La version 2.2.3 regroupe les trois sections datées du 2026-09-23, du 2026-09-24 et du 2026-11-26. Elle s'accompagne de l'application mobile 2.2.3 (build 10), dont le détail figure dans le CHANGELOG du dépôt mobile.
+
+## 2026-12-01 : Référentiels, contrôle des étapes, fenêtre de saisie et statut des comptes (v2.2.4)
+
+### Corrections
+
+- Synchronisation et ancienne API : un envoi périmé ne fait plus reculer le statut d'un échantillon ; il s'applique sans ramener le statut ni les dates des étapes ultérieures. Le dépôt est figé une fois l'échantillon reçu par le laboratoire.
+- uuid des échantillons : attribué une fois pour toutes aux échantillons qui n'en avaient pas, puis à la création par l'application et par défaut en base. La récupération mobile n'en génère plus un nouveau à chaque appel ; le mobile, qui suit ses échantillons, refus et conflits par uuid, retrouve toujours le même.
+- Récupération mobile : site de la collecte prioritaire sur le site demandeur, date d'enlèvement toujours renvoyée.
+- Durées : un échantillon dont une date d'étape précède le 1er janvier 2024 ou dépasse le lendemain reste compté dans les volumes, mais sort de toutes les durées (TAT du tableau de bord, de la répartition, des rapports et de la liste, durées par étape, délai au laboratoire, acheminement, export). Condition unique `TatSql.DATES_IN_RANGE` ; les infobulles et le pied de page des rapports PDF convoyeur, laboratoire, district et région le mentionnent.
+- TAT de la liste : « - » pour un dossier terminé sans la date de son étape finale, distingué par son infobulle d'un échantillon exclu des durées ; plus de coloration.
+- Formulaires d'utilisateur (création, profil) : message de chaque champ sous le champ et résumé en tête, au lieu de la description technique de l'erreur ; le profil revient au formulaire en cas d'erreur de validation.
+- Identifiant de connexion : une seule règle, de 5 à 20 lettres ou chiffres, à la création comme au profil, avec l'aide affichée sous le champ.
+
+### Évolutions
+
+- Référentiel « Nature du prélèvement » (table `sample_nature`) : reprise des textes existants par correspondance exacte sur le code, écran d'administration (désactivation, pas de suppression) à côté de « Nature du bilan » (ex types d'échantillon, avec ordre d'affichage). Filtre et libellé dans la liste des échantillons et l'export ; export filtré sur l'identifiant patient.
+- `/api_v2/meta/full` transmet `sampleTypes`, `sampleNatures` et `entryWindowDays`, lus par le mobile 2.2.4. Contrat décrit dans `docs/API_REFERENTIELS.md`, rétrocompatible avec les mobiles en service.
+- Contrôle des étapes par profil sur le serveur : étapes de laboratoire refusées aux convoyeurs, étapes de convoyeur refusées au laboratoire, aucune étape pour un compte de consultation, transfert réservé au laboratoire. Un refus porte sur l'échantillon, dans la liste `rejected`, sans faire échouer le lot.
+- Fenêtre de saisie des dates d'étape (30 jours par défaut) : stricte sur le web. À la synchronisation, seules les dates impossibles sont refusées ; les dates anciennes sont acceptées et inscrites dans `sample_date_review` pour vérification. La date de prélèvement va du 1er janvier 2024 à la date de collecte, jamais dans le futur.
+- Statut unique des comptes dans la liste, son filtre et la fiche utilisateur : « Désactivé » (gris), sinon « Verrouillé » (rouge), sinon « Mot de passe à changer » (orange), sinon « Actif » (vert). Le verrouillage enregistre sa date et sa cause (5 échecs de connexion consécutifs, ou administrateur), affichées en infobulle avec le rappel que le cadenas déverrouille.
+- Rapports convoyeur et district : tableau « Kilométrage parcouru par mois », selon la même règle que le tableau de bord ; deux contrôles ajoutés à `/coherence`.
+- Aide › Manuels de procédure : plusieurs manuels PDF (titre, description, ordre, actif), administrés par les administrateurs nationaux et journalisés.
+- Synchronisation OpenELIS : explication en tête d'écran (numéro labo indispensable), échantillons reçus sans numéro labo par laboratoire, infobulles des colonnes, message de lancement qui explique une absence de mise à jour. Le mécanisme ne change pas.
+
+### Exploitation
+
+- Changesets Liquibase : `010-sample-nature`, `011-sample-date-review`, création de `procedure_document` et reprise du manuel existant, `012-sample-uuid` (PostgreSQL 13 ou plus requis), `013-sample-uuid-unique`, `014-user-lock-info`.
+- Réglage `SAISIE_FENETRE_JOURS` (30 par défaut), transmis par les fichiers compose ; voir `docs/REGLAGES.md`.
+- Après migration : `sample_nature_unrecognized` liste les natures saisies non reconnues ; `sample_uuid_duplicates` doit être vide. S'il ne l'est pas, un avertissement figure au journal de démarrage et la contrainte d'unicité de l'uuid est retentée au démarrage suivant, une fois les doublons traités.
+- `docs/DEPLOYMENT.md` : liste de contrôle de la migration de la production (sauvegarde, changesets, correction des dates, uuid en double, coupure de `/api/tracker` dans nginx, reprise des comptes, vérifications, retour arrière).
+- L'ancienne adresse `/aide/manuel-procedure` redirige vers la liste des manuels.
+- Les médianes de durée peuvent baisser à l'installation, les échantillons datés hors plage n'y entrant plus. Pour les comptes déjà verrouillés, la cause et la date du verrouillage sont inconnues ; l'infobulle l'indique.
 
 ## 2026-11-26 — Habilitations, filtres et indicateurs du tableau de bord (v2.2.3)
 
