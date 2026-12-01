@@ -1384,7 +1384,7 @@
       };
       function renderSla(data, type, row) {
         if (row.durations_excluded && type !== "sort" && type !== "type") {
-          return '<span class="sla-badge" title="Pas de TAT : dates antérieures à 2024 exclues des délais">-</span>';
+          return '<span class="sla-badge" title="Pas de TAT : dates avant 2024 ou dans le futur exclues des délais">-</span>';
         }
         if (type === "sort" || type === "type") return row.tat_days;
         if (row.tat_days == null) {

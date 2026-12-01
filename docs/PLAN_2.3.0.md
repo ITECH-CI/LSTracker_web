@@ -2,7 +2,7 @@
 
 Version qui suit la 2.2.4. Elle apporte le cadre de performance demandé par la DAP (cibles, indicateurs, rapports), le transfert d'échantillons entre laboratoires, et les points relevés sur la 2.2.3 qui n'ont pas été traités en 2.2.4.
 
-La 2.2.4 apporte, et ce plan ne reprend donc pas : la nature du prélèvement comme second référentiel, lu par le mobile, la fenêtre de saisie des dates d'étape, l'exclusion des délais des dates d'étape antérieures à 2024, les écrans du mobile enrichis (informations rappelées en lecture seule, consigne de kilométrage, site dans les cartes, validation en lot), le contrôle des étapes par profil (un convoyeur n'accepte ni ne rejette), l'arrêt du TAT d'un dossier clos, le kilométrage par mois dans les rapports du convoyeur et du district, plusieurs manuels de procédure, et l'écran de synchronisation OpenELIS expliqué.
+La 2.2.4 apporte, et ce plan ne reprend donc pas : la nature du prélèvement comme second référentiel, lu par le mobile, la fenêtre de saisie des dates d'étape, l'exclusion des délais des dates d'étape antérieures à 2024 ou futures, les écrans du mobile enrichis (informations rappelées en lecture seule, consigne de kilométrage, site dans les cartes, validation en lot), le contrôle des étapes par profil (un convoyeur n'accepte ni ne rejette), l'arrêt du TAT d'un dossier clos, le kilométrage par mois dans les rapports du convoyeur et du district, plusieurs manuels de procédure, et l'écran de synchronisation OpenELIS expliqué.
 
 Sources :
 - diligences de la DAP du 05/10/2026 (indicateurs, seuils, canevas de rapport) ;

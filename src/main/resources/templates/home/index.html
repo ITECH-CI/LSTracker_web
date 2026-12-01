@@ -223,7 +223,7 @@
 							<div class="stat-row status-neutral">
 								<div class="stat-icon"><i class="fas fa-stopwatch"></i></div>
 								<div class="stat-text">
-									<div class="stat-label">TAT médian<span class="help-tip" data-tip="Délai de traitement complet : de la collecte de l'échantillon à la remise du résultat au site. Médiane en jours (la moitié des échantillons est traitée plus vite), sur les échantillons collectés dans la période dont le résultat a été remis. Dates antérieures à 2024 exclues des délais : un échantillon dont une date d'étape précède 2024 reste compté dans les volumes, pas dans les durées.">i</span></div>
+									<div class="stat-label">TAT médian<span class="help-tip" data-tip="Délai de traitement complet : de la collecte de l'échantillon à la remise du résultat au site. Médiane en jours (la moitié des échantillons est traitée plus vite), sur les échantillons collectés dans la période dont le résultat a été remis. Dates avant 2024 ou dans le futur exclues des délais : un échantillon dont une date d'étape est hors de cette plage reste compté dans les volumes, pas dans les durées.">i</span></div>
 								</div>
 								<div class="stat-value"><span data-kpi="tat_avg_days">0</span><small> j</small></div>
 							</div>
@@ -323,7 +323,7 @@
 					<div class="section-header">
 						<div>
 							<h3><i class="fas fa-hourglass-half"></i> Durée médiane par étape, en jours (échantillons de la période)</h3>
-							<div class="section-sub">Délai médian en jours entre deux étapes successives, par type d'échantillon : la moitié des échantillons franchit l'étape en moins de ce délai. Plus la case est foncée, plus l'étape est longue. Survolez une étape pour les dates utilisées. Dates antérieures à 2024 exclues des délais : un échantillon dont une date d'étape précède 2024 reste compté dans les volumes, pas dans les durées.</div>
+							<div class="section-sub">Délai médian en jours entre deux étapes successives, par type d'échantillon : la moitié des échantillons franchit l'étape en moins de ce délai. Plus la case est foncée, plus l'étape est longue. Survolez une étape pour les dates utilisées. Dates avant 2024 ou dans le futur exclues des délais : un échantillon dont une date d'étape est hors de cette plage reste compté dans les volumes, pas dans les durées.</div>
 						</div>
 					</div>
 					<div class="section-body">
@@ -374,7 +374,7 @@
 									<th class="num sortable" data-sort="non_conform"><span class="th-label">Échantillons non conformes</span><span class="help-tip" data-tip="Parmi les échantillons collectés sur la période : ceux refusés par le laboratoire à la réception.">i</span></th>
 									<th class="num sortable" data-sort="failed"><span class="th-label">Échecs d'analyse</span><span class="help-tip" data-tip="Parmi les échantillons collectés sur la période : ceux dont l'analyse n'a pas pu aboutir.">i</span></th>
 									<th class="num sortable" data-sort="delivered"><span class="th-label">Résultats rendus aux sites</span><span class="help-tip" data-tip="Parmi les échantillons collectés sur la période : ceux dont le résultat a été remis au site de collecte.">i</span></th>
-									<th class="num sortable" data-sort="tat_avg_days"><span class="th-label">TAT médian</span><span class="help-tip" data-tip="Délai médian de la collecte à la remise du résultat au site, en jours. Dates antérieures à 2024 exclues des délais : un échantillon dont une date d'étape précède 2024 reste compté dans les volumes, pas dans les durées.">i</span></th>
+									<th class="num sortable" data-sort="tat_avg_days"><span class="th-label">TAT médian</span><span class="help-tip" data-tip="Délai médian de la collecte à la remise du résultat au site, en jours. Dates avant 2024 ou dans le futur exclues des délais : un échantillon dont une date d'étape est hors de cette plage reste compté dans les volumes, pas dans les durées.">i</span></th>
 									<th class="num"><span class="th-label">Détails</span></th>
 								</tr>
 							</thead>
@@ -413,11 +413,11 @@
 								<ol id="topRejectionSites"><li class="text-muted-sm">Chargement...</li></ol>
 							</div>
 							<div class="top-card">
-								<div class="top-card-header"><i class="fas fa-clock text-warning"></i> Laboratoires les plus lents (délai au laboratoire)<span class="help-tip" data-tip="Délai au laboratoire : délai médian entre le dépôt de l'échantillon au laboratoire et la validation biologique du résultat. Ce n'est pas le TAT complet (collecte → remise au site). Les laboratoires ayant traité moins de 5 échantillons sur la période sont écartés : un seul cas y fausserait le classement. Dates antérieures à 2024 exclues des délais : un échantillon dont une date d'étape précède 2024 reste compté dans les volumes, pas dans les durées.">i</span></div>
+								<div class="top-card-header"><i class="fas fa-clock text-warning"></i> Laboratoires les plus lents (délai au laboratoire)<span class="help-tip" data-tip="Délai au laboratoire : délai médian entre le dépôt de l'échantillon au laboratoire et la validation biologique du résultat. Ce n'est pas le TAT complet (collecte → remise au site). Les laboratoires ayant traité moins de 5 échantillons sur la période sont écartés : un seul cas y fausserait le classement. Dates avant 2024 ou dans le futur exclues des délais : un échantillon dont une date d'étape est hors de cette plage reste compté dans les volumes, pas dans les durées.">i</span></div>
 								<ol id="slowestLabs"><li class="text-muted-sm">Chargement...</li></ol>
 							</div>
 							<div class="top-card">
-								<div class="top-card-header"><i class="fas fa-route text-success"></i> Circuits<span class="help-tip" data-tip="Par circuit (tournée du convoyeur) : échantillons collectés et déposés sur la période, délai médian d'acheminement de la collecte au premier dépôt (labo relais ou labo), et nombre de sites desservis. Un échantillon est rattaché au circuit de son trajet ; sans trajet, au circuit de son site de collecte. Un échantillon dont le site appartient à plusieurs circuits est regroupé dans « Sites partagés ». La ligne « Non rattaché » regroupe les échantillons dont le site n'est dans aucun circuit. Délai d'acheminement : dates antérieures à 2024 exclues des délais.">i</span></div>
+								<div class="top-card-header"><i class="fas fa-route text-success"></i> Circuits<span class="help-tip" data-tip="Par circuit (tournée du convoyeur) : échantillons collectés et déposés sur la période, délai médian d'acheminement de la collecte au premier dépôt (labo relais ou labo), et nombre de sites desservis. Un échantillon est rattaché au circuit de son trajet ; sans trajet, au circuit de son site de collecte. Un échantillon dont le site appartient à plusieurs circuits est regroupé dans « Sites partagés ». La ligne « Non rattaché » regroupe les échantillons dont le site n'est dans aucun circuit. Délai d'acheminement : dates avant 2024 ou dans le futur exclues des délais.">i</span></div>
 								<ol id="topCircuits"><li class="text-muted-sm">Chargement...</li></ol>
 							</div>
 						</div>

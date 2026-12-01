@@ -2505,7 +2505,7 @@
 				<textElement>
 					<font size="7" isItalic="true"/>
 				</textElement>
-				<text><![CDATA[Délais calculés hors échantillons dont une date d'étape précède le 1er janvier 2024.]]></text>
+				<text><![CDATA[Délais calculés hors échantillons dont une date d'étape précède le 1er janvier 2024 ou est dans le futur.]]></text>
 			</staticText>
 		</band>
 	</pageFooter>

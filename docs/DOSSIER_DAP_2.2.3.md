@@ -391,7 +391,7 @@ La liste nominative des échantillons sans collecte est la requête du point 3.
 
 **Effet.** La médiane d'une zone est tirée par quelques échantillons aux dates fausses (année erronée, voir le point 4 ; dates finales manquantes, voir le point 8) ou par un arriéré réel. Pour un district dont les échantillons restent à l'étape « Transmis », le taux de résultats rendus et le TAT ne mesurent pas le circuit : ils mesurent l'absence de saisie de l'acceptation au laboratoire.
 
-Depuis la 2.2.4, l'application écarte de tous les délais un échantillon dont une date d'étape précède le 1er janvier 2024 (il reste compté dans les volumes) : SINEMATIALI n'affiche plus 365 278 jours. Les requêtes 10.1 et 10.2 calculent les délais bruts, sans cette exclusion, pour retrouver ces échantillons.
+Depuis la 2.2.4, l'application écarte de tous les délais un échantillon dont une date d'étape précède le 1er janvier 2024 ou est dans le futur (il reste compté dans les volumes) : SINEMATIALI n'affiche plus 365 278 jours. Les requêtes 10.1 et 10.2 calculent les délais bruts, sans cette exclusion, pour retrouver ces échantillons.
 
 **Options.** Pour chaque zone au délai anormal, distinguer, avec la liste 10.2, les erreurs de date (corrigées comme au point 4) des retards réels (signalés à la région). Pour chaque district où les résultats ne sont pas rendus, établir avec le laboratoire de destination si les échantillons ont été analysés : si oui, saisir l'acceptation et le numéro labo pour que la synchronisation OpenELIS reprenne les résultats ; sinon, les clore (non conformes ou perdus) selon la procédure de la DAP.
 

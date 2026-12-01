@@ -989,7 +989,7 @@
 		const stepRows = STEP_ORDER.map(st => '<tr><td>' + escapeHtml((STEP_DEFS[st] || {}).label || st) + '</td>'
 			+ '<td class="num">' + (medians[st] == null ? '<span class="text-muted-sm">-</span>' : formatNumber(medians[st]) + ' j')
 			+ '</td></tr>').join('');
-		const durations = '<div class="zone-block"><h4 title="Dates antérieures à 2024 exclues des délais">Durée médiane par étape</h4><table><tbody>' + stepRows + '</tbody></table></div>';
+		const durations = '<div class="zone-block"><h4 title="Dates avant 2024 ou dans le futur exclues des délais">Durée médiane par étape</h4><table><tbody>' + stepRows + '</tbody></table></div>';
 
 		const reasons = d.non_conform_reasons || [];
 		const nc = '<div class="zone-block"><h4>Non-conformités par motif</h4>' + (reasons.length
