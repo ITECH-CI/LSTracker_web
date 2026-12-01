@@ -94,6 +94,39 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			@Param("maxAttempts") int maxAttempts);
 
 	/**
+	 * Échantillons avec numéro labo, non terminés, que la synchronisation
+	 * n'interroge plus : numéro resté introuvable dans OpenELIS après
+	 * {@code maxAttempts} essais (même règle que {@link #findEligibleForAnalysisSync}).
+	 */
+	@Query(value = "SELECT COUNT(*) FROM sample s "
+			+ "JOIN sample_status ss ON ss.id = s.sample_status_id "
+			+ "JOIN oedatarepo_sample_sync oss ON oss.sample_id = s.id "
+			+ "WHERE s.lab_number IS NOT NULL AND TRIM(s.lab_number) <> '' "
+			+ "AND ss.status NOT IN ("
+			+ "  'ANALYSIS_DONE','NON_CONFORM','ANALYSIS_FAILED','RESULT_COLLECTED','RESULT_ON_SITE') "
+			+ "AND oss.attempts >= :maxAttempts AND oss.last_outcome = 'NOT_FOUND'", nativeQuery = true)
+	long countExhaustedForAnalysisSync(@Param("maxAttempts") int maxAttempts);
+
+	/**
+	 * Échantillons reçus ou acceptés au laboratoire d'analyse, analyse non
+	 * terminée, sans numéro labo : la synchronisation OpenELIS ne peut pas les
+	 * retrouver. Par laboratoire (labo de réception, à défaut de destination).
+	 */
+	@Query(value = "SELECT COALESCE(l.lab_name, 'Laboratoire non renseigné') AS lab, COUNT(*) AS n "
+			+ "FROM sample s "
+			+ "JOIN sample_status ss ON ss.id = s.sample_status_id "
+			+ "LEFT JOIN lab l ON l.id = COALESCE(s.reference_lab_id, s.destination_lab_id) "
+			+ "WHERE (s.lab_number IS NULL OR TRIM(s.lab_number) = '') "
+			+ "AND ss.status IN (" + LAB_RECEIVED_STATUSES + ") "
+			+ "GROUP BY COALESCE(l.lab_name, 'Laboratoire non renseigné') "
+			+ "ORDER BY n DESC, lab", nativeQuery = true)
+	List<Map<String, Object>> countWithoutLabNumberByLab();
+
+	/** Reçu ou accepté au laboratoire d'analyse (hors labo relais), analyse non terminée. */
+	String LAB_RECEIVED_STATUSES = "'RECEIVED_AT_REFERENCE_LAB','RECEIVED_AT_DISTRICT_LAB','RECEIVED_AT_TB_LAB',"
+			+ "'ACCEPTED_AT_REFERENCE_LAB','ACCEPTED_AT_DISTRICT_LAB','ACCEPTED_AT_TB_LAB'";
+
+	/**
 	 * Liste paginée des échantillons éligibles (même filtre de statut/labno que
 	 * {@link #findEligibleForAnalysisSync}) décorée de leur état de suivi
 	 * oedatarepo, MAIS sans exclure les épuisés (pour les afficher et permettre

@@ -123,6 +123,8 @@ public class OeAnalysisBatchService {
         int examined = 0;
         int updated = 0;
         int errors = 0;
+        int pending = 0;
+        int notFound = 0;
         try {
             // Un cycle couvre TOUS les éligibles par vagues successives. Chaque
             // vague prend les batchSize éligibles "checkés il y a le plus
@@ -150,6 +152,10 @@ public class OeAnalysisBatchService {
                             updated++;
                         } else if (outcome == OeSyncOutcome.ERROR) {
                             errors++;
+                        } else if (outcome == OeSyncOutcome.PENDING) {
+                            pending++;
+                        } else if (outcome == OeSyncOutcome.NOT_FOUND) {
+                            notFound++;
                         }
                     } catch (Exception e) {
                         // Un échec sur un échantillon ne doit pas stopper le cycle.
@@ -175,7 +181,7 @@ public class OeAnalysisBatchService {
             }
             log.info("Sync oedatarepo ({}) terminée : {} examiné(s), {} mis à jour, {} erreur(s) sur {} vague(s)",
                     triggeredBy, examined, updated, errors, wave);
-            return new RunSummary(false, examined, updated, errors);
+            return new RunSummary(false, examined, updated, errors, pending, notFound);
         } finally {
             trackingService.finishRun(run, examined, updated, errors);
             examinedCounter.increment(examined);
@@ -192,16 +198,22 @@ public class OeAnalysisBatchService {
         private final int examined;
         private final int updated;
         private final int errors;
+        /** Connus d'OpenELIS, analyse non terminée : rien à reporter pour l'instant. */
+        private final int pending;
+        /** Numéro labo inconnu d'OpenELIS. */
+        private final int notFound;
 
-        public RunSummary(boolean busy, int examined, int updated, int errors) {
+        public RunSummary(boolean busy, int examined, int updated, int errors, int pending, int notFound) {
             this.busy = busy;
             this.examined = examined;
             this.updated = updated;
             this.errors = errors;
+            this.pending = pending;
+            this.notFound = notFound;
         }
 
         static RunSummary busy() {
-            return new RunSummary(true, 0, 0, 0);
+            return new RunSummary(true, 0, 0, 0, 0, 0);
         }
     }
 }
