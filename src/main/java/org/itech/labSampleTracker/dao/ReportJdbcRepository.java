@@ -26,6 +26,39 @@ public class ReportJdbcRepository {
 			+ " AND (:accessibleSiteIdsActive = FALSE OR st.id IN (:accessibleSiteIds)) "
 			+ DashboardFilter.SAMPLE_FILTER_SQL;
 
+	// --------- 0) Kilométrage par mois ----------
+	//
+	// Même règle que la distance totale du tableau de bord
+	// (DashboardAdvancedRepository.coverage) : échantillons collectés sur la
+	// période, trajets de collecte et de remise des résultats, trajet
+	// exploitable selon validLeg, trajet partagé par plusieurs échantillons
+	// (mêmes relevés) compté une fois. Chaque trajet distinct est rattaché au
+	// premier mois de collecte de ses échantillons : la somme des mois égale
+	// la distance totale du tableau de bord pour les mêmes filtres.
+	public List<Map<String, Object>> mileageByMonth(DashboardFilter f, Integer riderId) {
+		String sql = "WITH scope_samples AS ( "
+				+ "  SELECT s.collection_date, s.collection_start_mileage, s.collection_end_mileage, "
+				+ "         s.result_start_mileage, s.result_end_mileage, sr.app_user_id AS conveyor_id "
+				+ "  FROM sample s " + SCOPE_JOIN
+				+ "  WHERE (CAST(:startDate AS DATE) IS NULL OR s.collection_date >= CAST(:startDate AS DATE)) "
+				+ "  AND (CAST(:endDate AS DATE) IS NULL OR s.collection_date < CAST(:endDate AS DATE) + 1) "
+				+ SCOPE_WHERE
+				+ "), legs AS ( "
+				+ "  SELECT 'C' AS leg, conveyor_id, collection_start_mileage AS st, collection_end_mileage AS en, collection_date "
+				+ "  FROM scope_samples WHERE collection_end_mileage IS NOT NULL "
+				+ "  UNION ALL "
+				+ "  SELECT 'R', NULL, result_start_mileage, result_end_mileage, collection_date "
+				+ "  FROM scope_samples WHERE result_end_mileage IS NOT NULL "
+				+ "), valid_legs AS ( "
+				+ "  SELECT leg, conveyor_id, st, en, MIN(date_trunc('month', collection_date)) AS month "
+				+ "  FROM legs WHERE " + DashboardAdvancedRepository.validLeg("st", "en")
+				+ "  GROUP BY leg, conveyor_id, st, en "
+				+ ") "
+				+ "SELECT CAST(month AS DATE) AS month, SUM(en - st) AS km, COUNT(*) AS trips "
+				+ "FROM valid_legs GROUP BY month ORDER BY month";
+		return jdbc.queryForList(sql, f.params().addValue("riderId", riderId));
+	}
+
 	// --------- 1) Collectés par type (BI, BS, ...) ----------
 	public List<Map<String, Object>> collectedByType(DashboardFilter f, Integer riderId) {
 

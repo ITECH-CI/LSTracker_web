@@ -46,14 +46,15 @@ class HelpDocumentValidationTest {
 	void leNomDeFichierEstNettoye() {
 		assertEquals("manuel v2.pdf", HelpDocumentController.safeFileName("C:\\Users\\x\\manuel v2.pdf", HelpDocumentType.USER_MANUAL));
 		assertEquals("guide.pdf", HelpDocumentController.safeFileName("../../etc/guide.pdf", HelpDocumentType.USER_MANUAL));
-		assertEquals("manuel-procedure.pdf", HelpDocumentController.safeFileName("  ", HelpDocumentType.PROCEDURE_MANUAL));
+		assertEquals("manuel-utilisateur.pdf", HelpDocumentController.safeFileName("  ", HelpDocumentType.USER_MANUAL));
 		assertEquals("a.pdf", HelpDocumentController.safeFileName("a\".pdf", HelpDocumentType.USER_MANUAL));
 	}
 
 	@Test
 	void lesSlugsDesMenusCorrespondentAuxTypes() {
 		assertEquals(HelpDocumentType.USER_MANUAL, HelpDocumentType.fromSlug("manuel-utilisateur").orElseThrow());
-		assertEquals(HelpDocumentType.PROCEDURE_MANUAL, HelpDocumentType.fromSlug("manuel-procedure").orElseThrow());
+		// Les manuels de procédure ne sont plus un type unique : ancienne adresse redirigée vers leur liste.
+		assertTrue(HelpDocumentType.fromSlug("manuel-procedure").isEmpty());
 		assertTrue(HelpDocumentType.fromSlug("../secret").isEmpty());
 	}
 }

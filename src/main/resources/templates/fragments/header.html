@@ -370,7 +370,7 @@
 				</ul>
 			</li>
 
-			<!-- Aide : dropdown (Manuel utilisateur + Procédures) -->
+			<!-- Aide : manuel utilisateur et manuels de procédure -->
 			<li class="nav-item dropdown">
 				<a class="ls-link dropdown-toggle"
 					th:classappend="${module}=='help' ? ' active' : ''"
@@ -384,9 +384,8 @@
 						th:href="@{/aide/manuel-utilisateur}" target="_blank" rel="noopener">
 						<i class="fas fa-book"></i> Manuel utilisateur
 					</a></li>
-					<li><a class="dropdown-item"
-						th:href="@{/aide/manuel-procedure}" target="_blank" rel="noopener">
-						<i class="fas fa-clipboard-list"></i> Manuel de procédure
+					<li><a class="dropdown-item" th:href="@{/aide/procedures}">
+						<i class="fas fa-clipboard-list"></i> Manuels de procédure
 					</a></li>
 				</ul>
 			</li>
@@ -456,8 +455,8 @@
 			<a th:href="@{/aide/manuel-utilisateur}" target="_blank" rel="noopener" class="nav-link">
 				<i class="fas fa-book"></i> Manuel utilisateur
 			</a>
-			<a th:href="@{/aide/manuel-procedure}" target="_blank" rel="noopener" class="nav-link">
-				<i class="fas fa-clipboard-list"></i> Manuel de procédure
+			<a th:href="@{/aide/procedures}" class="nav-link">
+				<i class="fas fa-clipboard-list"></i> Manuels de procédure
 			</a>
 
 			<div sec:authorize="hasAnyRole('ADMIN','SUPER_ADMIN','MANAGER')">

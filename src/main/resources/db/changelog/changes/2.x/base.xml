@@ -42,6 +42,8 @@
 		relativeToChangelogFile="true" />
 	<include file="./add_sample_date_review.xml"
 		relativeToChangelogFile="true" />
+	<include file="./add_procedure_document_table.xml"
+		relativeToChangelogFile="true" />
 
 
 

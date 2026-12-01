@@ -1,6 +1,6 @@
-# Backlog 2.2.4 : points relevés sur la version 2.2.3
+# Backlog 2.3.0 : points relevés sur la version 2.2.3
 
-Ces points complètent le périmètre de la version 2.2.4 (cibles paramétrables, indicateurs du cadre de performance de la DAP, rapports selon les modèles de la DAP, transfert d'échantillons). Aucun ne bloque la recette de la 2.2.3. Pour chacun : le constat dans la 2.2.3, ce qui est attendu, et ce qui reste à trancher.
+Ces points n'ont pas été traités en 2.2.4. Ils complètent le périmètre de la version 2.3.0 (cibles paramétrables, indicateurs du cadre de performance de la DAP, rapports selon les modèles de la DAP, transfert d'échantillons), où ils forment les points 5.1 à 5.7 de `docs/PLAN_2.3.0.md`. Pour chacun : le constat dans la 2.2.3, ce qui est attendu, et ce qui reste à trancher.
 
 ## 1. Fiche échantillon en lecture seule pour les profils de consultation
 
@@ -46,6 +46,6 @@ Dans les deux cas, choisir un laboratoire ne doit pas élargir le périmètre : 
 
 ## 7. Appel déprécié de Liquibase dans les tests
 
-**Constat.** Le test sur PostgreSQL `SampleWithoutCollectionTest` crée le schéma par `new Liquibase(...).update("")`, API dépréciée de Liquibase 4 et appelée à disparaître.
+**Constat.** L'utilitaire de test `PostgresSchema`, qui crée le schéma des tests sur PostgreSQL, appelle `new Liquibase(...).update("")`, API dépréciée de Liquibase 4 et appelée à disparaître.
 
 **Attendu.** Remplacer cet appel par la commande `update` de l'API `CommandScope`, ou faire créer le schéma par le démarrage Spring comme les autres tests sur PostgreSQL. Aucun effet sur l'application, qui applique les changesets par l'intégration Spring Boot.

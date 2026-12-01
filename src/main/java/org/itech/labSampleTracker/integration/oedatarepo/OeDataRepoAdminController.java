@@ -104,6 +104,28 @@ public class OeDataRepoAdminController extends BaseController {
         return out;
     }
 
+    // --- Échantillons sans numéro labo, par laboratoire ------------------
+
+    /**
+     * Échantillons reçus ou acceptés au laboratoire d'analyse, analyse non
+     * terminée, sans numéro labo : la synchronisation ne peut pas les retrouver
+     * dans OpenELIS. Par laboratoire, avec le total.
+     */
+    @AdminRead
+    @GetMapping(value = "/without-labno/data", produces = "application/json")
+    @ResponseBody
+    public Map<String, Object> withoutLabNumber() {
+        java.util.List<Map<String, Object>> labs = sampleRepository.countWithoutLabNumberByLab();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("total", withoutLabNumberTotal(labs));
+        out.put("labs", labs);
+        return out;
+    }
+
+    static long withoutLabNumberTotal(java.util.List<Map<String, Object>> labs) {
+        return labs.stream().mapToLong(r -> r.get("n") instanceof Number n ? n.longValue() : 0L).sum();
+    }
+
     // --- Liste des éligibles (DataTables server-side) --------------------
 
     @AdminRead
@@ -193,6 +215,13 @@ public class OeDataRepoAdminController extends BaseController {
         body.put("examined", summary.getExamined());
         body.put("updated", summary.getUpdated());
         body.put("errors", summary.getErrors());
+        body.put("pending", summary.getPending());
+        body.put("notFound", summary.getNotFound());
+        long exhausted = sampleRepository.countExhaustedForAnalysisSync(maxAttempts);
+        long withoutLabNumber = withoutLabNumberTotal(sampleRepository.countWithoutLabNumberByLab());
+        body.put("exhausted", exhausted);
+        body.put("withoutLabNumber", withoutLabNumber);
+        body.put("explanation", OeRunExplanation.explain(summary, exhausted, withoutLabNumber, maxAttempts));
         return ResponseEntity.ok(body);
     }
 

@@ -215,6 +215,8 @@ public class DashboardNativeRepository {
 			+ "    AND (CAST(:regionId AS INT) IS NULL OR dis.region_id = CAST(:regionId AS INT)) "
 			+ "    AND (:accessibleSiteIdsActive = FALSE OR st.id IN (:accessibleSiteIds)) "
 			+ DashboardFilter.SAMPLE_FILTER_SQL
+			// Durées : échantillons dont aucune date d'étape ne précède 2024.
+			+ "    AND " + TatSql.DATES_FROM_2024 + " "
 			+ "), durations AS ( "
 			+ "  SELECT 'collecte→dépôt' AS step, sample_type_id, "
 			+ "         EXTRACT(EPOCH FROM (b.deposit_dt - COALESCE(b.pickup_date, b.created_at))) / 86400.0 AS days "

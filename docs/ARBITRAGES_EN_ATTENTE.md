@@ -142,8 +142,9 @@ l'utilise plus.
 l'application mobile encore installées sur le terrain perdraient ces écrans
 de consultation.
 
-**À décider** : désactivation, et date (idéalement à la migration de la
-production).
+**Prévu** : coupure de l'ancienne API prévue à la migration de la production
+(nginx, voir la liste de contrôle de `docs/DEPLOYMENT.md`), sous réserve de
+confirmation par la DISD.
 
 ### 9. Destinataires des alertes de supervision
 

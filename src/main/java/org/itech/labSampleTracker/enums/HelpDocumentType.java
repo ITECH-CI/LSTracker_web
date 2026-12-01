@@ -4,12 +4,12 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /**
- * Manuels d'aide téléversables (observation 3.2). {@code fallback} : fichier
+ * Manuel d'aide unique téléversable (manuel utilisateur). Les manuels de
+ * procédure, plusieurs, sont des {@code ProcedureDocument}. {@code fallback} : fichier
  * livré avec l'application, servi tant qu'aucune version n'a été téléversée.
  */
 public enum HelpDocumentType {
-	USER_MANUAL("manuel-utilisateur", "Manuel utilisateur", "/pdf/Manuel_user_Septembre_2025_vf.pdf"),
-	PROCEDURE_MANUAL("manuel-procedure", "Manuel de procédure", null);
+	USER_MANUAL("manuel-utilisateur", "Manuel utilisateur", "/pdf/Manuel_user_Septembre_2025_vf.pdf");
 
 	private final String slug;
 	private final String label;
