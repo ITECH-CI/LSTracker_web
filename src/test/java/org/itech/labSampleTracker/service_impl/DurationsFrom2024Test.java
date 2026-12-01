@@ -34,7 +34,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * <li>C : collecté en octobre 2026, déposé en « 0026 », accepté ;</li>
  * <li>D : collecté en « 0024 », résultat remis en 2024 (visible sans date
  * de début de période) ;</li>
- * <li>E : parcours complet de juin 2024, TAT de 10 jours.</li>
+ * <li>E : parcours complet de juin 2024, TAT de 10 jours ;</li>
+ * <li>F : résultat sur site en septembre 2026 sans date de remise (dossier
+ * terminé sans sa date de fin, dates toutes postérieures à 2024).</li>
  * </ul>
  * Sans le garde-fou, la médiane du TAT de A et B serait d'environ −365 000
  * jours, celle de D et E d'environ +365 000.
@@ -52,7 +54,7 @@ class DurationsFrom2024Test {
 	private static DashboardNativeRepository steps;
 	private static ReportJdbcRepository reports;
 	private static ConsistencyCheckService checks;
-	private static int district, sampleA, sampleB, sampleC, sampleD;
+	private static int district, sampleA, sampleB, sampleC, sampleD, sampleF;
 
 	@BeforeAll
 	static void schemaAndData() throws Exception {
@@ -82,6 +84,8 @@ class DurationsFrom2024Test {
 				"2024-06-12 08:00", "2024-06-14 08:00", "2024-06-15 08:00", "2024-06-16 08:00", "2024-07-16 08:00");
 		sample(retrieving, lab, "RESULT_ON_SITE", "2024-06-10 08:00", "2024-06-11 08:00", "2024-06-12 08:00",
 				"2024-06-14 08:00", "2024-06-15 08:00", "2024-06-16 08:00", "2024-06-20 08:00");
+		sampleF = sample(retrieving, lab, "RESULT_ON_SITE", "2026-09-08 08:00", "2026-09-09 08:00",
+				"2026-09-10 08:00", "2026-09-12 08:00", "2026-09-13 08:00", "2026-09-14 08:00", null);
 	}
 
 	private static int id(String sql) {
@@ -169,6 +173,10 @@ class DurationsFrom2024Test {
 			assertNull(rows.get(excluded).get("tat"));
 			assertEquals(Boolean.TRUE, rows.get(excluded).get("excluded"));
 		}
+		// Dossier terminé sans sa date de fin : pas de TAT non plus, mais pour
+		// une autre raison, que la liste affiche dans son infobulle.
+		assertNull(rows.get(sampleF).get("tat"));
+		assertEquals(Boolean.FALSE, rows.get(sampleF).get("excluded"));
 	}
 
 	@Test
