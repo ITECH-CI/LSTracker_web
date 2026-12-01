@@ -11,8 +11,9 @@
 5. [Phase 2 — Validation DEMO](#phase-2--validation-demo)
 6. [Phase 3 — Déploiement PROD](#phase-3--déploiement-prod)
 7. [Phase 4 — Validation PROD](#phase-4--validation-prod)
-8. [Rollback](#rollback)
-9. [Checklist condensée](#checklist-condensée)
+8. [Migration de la production : liste de contrôle](#migration-de-la-production--liste-de-contrôle)
+9. [Rollback](#rollback)
+10. [Checklist condensée](#checklist-condensée)
 
 ---
 
@@ -346,6 +347,80 @@ curl -fsS http://127.0.0.1:9200/actuator/health
 ```
 
 Tu peux supprimer les anciens dossiers `lstracker-deploy-X.Y.Z` après quelques jours de stabilité.
+
+---
+
+## Migration de la production : liste de contrôle
+
+À suivre dans l'ordre, case par case, lors du passage de la production à une nouvelle version (2.2.4 et suivantes). Chaque étape dit comment vérifier qu'elle est faite. Les requêtes citées sont celles de `docs/DOSSIER_DAP_2.2.3.md`, exécutées en lecture seule.
+
+### Avant le jour de la migration
+
+- [ ] La démonstration tourne dans la même version depuis au moins 48 heures, sans erreur dans `docker logs lst_demo_app`.
+- [ ] Les décisions de la DAP sont écrites : liste des corrections de dates validée (point 4 du dossier), sort des échantillons sans collecte (point 3), et réponses aux autres points. Sans liste validée, la correction des dates est reportée : le reste de la migration peut avoir lieu.
+- [ ] La DISD a la liste des comptes « Utilisateur » à reprendre (requête 7.1) et un responsable désigné pour le faire le jour même.
+- [ ] Vérification de la région de test faite (point 5 du dossier) : la requête ne renvoie aucune ligne, ou une région sans aucune donnée rattachée.
+- [ ] Utilisateurs prévenus de l'interruption ; convoyeurs et laboratoires invités à synchroniser leurs téléphones avant l'heure de coupure, pour qu'aucune saisie n'attende sur un téléphone pendant la mise à jour.
+- [ ] Application mobile de la version publiée et prête à être installée.
+
+### Le jour de la migration
+
+1. **Sauvegarde avant tout changement.**
+   - [ ] `./scripts/backup-db.sh prod` exécuté depuis le dossier de la version en service.
+   - [ ] Le fichier `/opt/lstracker/backups/prod/lstracker-prod-<horodatage>.sql.gz` existe, sa taille est du même ordre que la sauvegarde de la veille, et il est copié hors du serveur.
+   - [ ] Le nom du fichier est noté : c'est lui qu'on restaure en cas de retour arrière.
+
+2. **Nouvelle version et changesets.**
+   - [ ] Bundle téléchargé et somme de contrôle vérifiée, `.env.prod` recopié (voir [Mise à jour vers une nouvelle version](#mise-à-jour-vers-une-nouvelle-version)).
+   - [ ] `docker compose --env-file .env.prod -f docker-compose.prod.yml up -d`, puis `docker logs lst_prod_app -f` jusqu'à « Started LabSampleTrackerApplication », sans erreur Liquibase.
+   - [ ] Les changesets de la version sont passés :
+
+     ```sql
+     SELECT id, filename, dateexecuted, exectype
+     FROM sample_tracker.databasechangelog
+     ORDER BY orderexecuted DESC LIMIT 20;
+     ```
+
+     Les changesets annoncés dans le `CHANGELOG.md` de la version figurent en tête, avec `exectype = EXECUTED` et la date du jour.
+   - [ ] `curl -fsS http://127.0.0.1:9200/actuator/health` renvoie `UP`.
+
+3. **Correction des dates, seulement après validation de la DAP.**
+   - [ ] Audit : `scripts/sql/dates_aberrantes.sql` exécuté sans l'option de correction (voir l'en-tête du script). La liste produite est comparée à celle que la DAP a validée ; tout écart arrête l'étape.
+   - [ ] Correction : le même script avec `-v corriger=1`. Les valeurs d'origine sont conservées dans la table `sample_dates_avant_correction`.
+   - [ ] Contrôle : un second audit ne liste plus que les échantillons laissés « à vérifier », traités à la main selon la décision de la DAP.
+
+4. **Coupure de l'ancienne API mobile (`/api/tracker`).** Aucune application mobile en service ne l'utilise ; elle renvoie des listes d'échantillons sans filtre de périmètre. Elle se coupe dans nginx, sur l'hôte, en ajoutant au bloc `server` de la production, avant `location /` :
+
+   ```nginx
+   location /api/tracker/ {
+       return 410;
+   }
+   ```
+
+   - [ ] `sudo nginx -t` sans erreur, puis `sudo systemctl reload nginx`.
+   - [ ] `curl -s -o /dev/null -w '%{http_code}\n' https://<domaine>/api/tracker/sample_in_transit` renvoie `410`.
+   - [ ] La connexion du mobile (`/api_v2/auth/login`) et une synchronisation fonctionnent toujours.
+
+5. **Reprise des comptes « Utilisateur » qui sont des convoyeurs (DISD).**
+   - [ ] Chaque compte de la requête 7.1 passe au profil « Convoyeur » depuis Administration › Utilisateurs ; ses circuits restent affectés.
+   - [ ] La requête 7.1 ne renvoie plus de compte actif ; la modification figure au journal d'activité.
+
+6. **Vérifications finales.**
+   - [ ] Connexion web avec un compte de chaque profil (administrateur, pilotage national, superviseur régional, superviseur de district) : chacun ne voit que son périmètre.
+   - [ ] `/coherence` : tous les contrôles au vert, sur la période par défaut et sur une région.
+   - [ ] Un téléphone à jour se connecte, synchronise, et une collecte de test apparaît sur le web.
+   - [ ] Si la synchronisation OpenELIS est activée : un lancement depuis Administration › Suivi Synchro. OpenELIS se termine sans erreur.
+   - [ ] La sauvegarde quotidienne (cron de `backup-db.sh prod`) est toujours en place.
+
+### En cas d'échec
+
+- Avant l'étape 3 : redémarrer la version précédente et restaurer la sauvegarde de l'étape 1 (voir [Rollback](#rollback)).
+- Pendant ou après l'étape 3 : la même restauration ramène aussi les dates d'origine ; ne pas tenter de défaire la correction à la main.
+
+### Après la migration
+
+- [ ] Résultat de chaque étape transmis à la DAP et à la DISD (nombre de dates corrigées, comptes repris).
+- [ ] Après la décision de la DAP sur les échantillons sans collecte et sa mise en œuvre, la contrainte `ck_sample_collection_or_requester` est validée par un changeset distinct, dans une version ultérieure.
 
 ---
 
