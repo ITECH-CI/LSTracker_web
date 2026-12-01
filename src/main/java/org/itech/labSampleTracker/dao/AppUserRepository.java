@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.itech.labSampleTracker.entities.AppUser;
+import org.itech.labSampleTracker.enums.UserStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -39,15 +40,17 @@ public interface AppUserRepository  extends JpaRepository<AppUser, Integer> , Jp
 
 	/**
 	 * Paginated user list for the redesigned admin index. Supports full-text
-	 * search (login / first / last / phone), role (multi via IN), active /
-	 * locked toggles and geographic scope (regionId / districtId / labId).
+	 * search (login / first / last / phone), role (multi via IN), account status
+	 * (single status by priority, see {@link UserStatus}) and geographic scope
+	 * (regionId / districtId / labId).
 	 *
 	 * Boolean-flag convention to side-step PostgreSQL's type inference around
 	 * NULL list params; ORDER BY embedded in the query for stable pagination.
 	 */
 	@Query(value = "SELECT u.id, u.login, u.first_name, u.last_name, u.phone_contact, "
 			+ "       u.role, u.user_type, u.user_level, "
-			+ "       u.is_active, u.is_locked, u.last_login, u.password_expire_at "
+			+ "       u.is_active, u.is_locked, u.last_login, u.password_expire_at, "
+			+ "       u.password_reset, u.locked_at, u.lock_reason, " + UserStatus.SQL_CASE + " AS status "
 			+ "FROM app_user u "
 			+ "WHERE (CAST(:searchText AS TEXT) IS NULL OR ("
 			+ "      u.login ILIKE CONCAT('%', CAST(:searchText AS TEXT), '%') "
@@ -55,8 +58,7 @@ public interface AppUserRepository  extends JpaRepository<AppUser, Integer> , Jp
 			+ "   OR u.last_name ILIKE CONCAT('%', CAST(:searchText AS TEXT), '%') "
 			+ "   OR u.phone_contact ILIKE CONCAT('%', CAST(:searchText AS TEXT), '%'))) "
 			+ "AND (:rolesActive = FALSE OR u.role IN (:roles)) "
-			+ "AND (CAST(:activeFlag AS BOOLEAN) IS NULL OR u.is_active = CAST(:activeFlag AS BOOLEAN)) "
-			+ "AND (CAST(:lockedFlag AS BOOLEAN) IS NULL OR u.is_locked = CAST(:lockedFlag AS BOOLEAN)) "
+			+ "AND (CAST(:status AS TEXT) IS NULL OR " + UserStatus.SQL_CASE + " = CAST(:status AS TEXT)) "
 			+ "AND (CAST(:regionId AS INT) IS NULL OR u.id IN ("
 			+ "      SELECT app_user_id FROM app_user_has_region WHERE region_id = CAST(:regionId AS INT))) "
 			+ "AND (CAST(:districtId AS INT) IS NULL OR u.id IN ("
@@ -71,8 +73,7 @@ public interface AppUserRepository  extends JpaRepository<AppUser, Integer> , Jp
 					+ "   OR u.last_name ILIKE CONCAT('%', CAST(:searchText AS TEXT), '%') "
 					+ "   OR u.phone_contact ILIKE CONCAT('%', CAST(:searchText AS TEXT), '%'))) "
 					+ "AND (:rolesActive = FALSE OR u.role IN (:roles)) "
-					+ "AND (CAST(:activeFlag AS BOOLEAN) IS NULL OR u.is_active = CAST(:activeFlag AS BOOLEAN)) "
-					+ "AND (CAST(:lockedFlag AS BOOLEAN) IS NULL OR u.is_locked = CAST(:lockedFlag AS BOOLEAN)) "
+					+ "AND (CAST(:status AS TEXT) IS NULL OR " + UserStatus.SQL_CASE + " = CAST(:status AS TEXT)) "
 					+ "AND (CAST(:regionId AS INT) IS NULL OR u.id IN ("
 					+ "      SELECT app_user_id FROM app_user_has_region WHERE region_id = CAST(:regionId AS INT))) "
 					+ "AND (CAST(:districtId AS INT) IS NULL OR u.id IN ("
@@ -84,8 +85,7 @@ public interface AppUserRepository  extends JpaRepository<AppUser, Integer> , Jp
 			@Param("searchText") String searchText,
 			@Param("roles") List<String> roles,
 			@Param("rolesActive") Boolean rolesActive,
-			@Param("activeFlag") Boolean activeFlag,
-			@Param("lockedFlag") Boolean lockedFlag,
+			@Param("status") String status,
 			@Param("regionId") Integer regionId,
 			@Param("districtId") Integer districtId,
 			@Param("labId") Integer labId);

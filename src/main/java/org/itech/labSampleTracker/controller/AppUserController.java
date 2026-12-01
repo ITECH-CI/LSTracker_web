@@ -134,6 +134,20 @@ public class AppUserController extends BaseController {
 		return grants || revokes ? "Seul un administrateur système peut attribuer ou retirer ce rôle." : null;
 	}
 
+	/** Verrouillage par un administrateur : date et cause ; déverrouillage : effacées. */
+	private static void recordLock(AppUser u, boolean locked) {
+		u.setLockedAt(locked ? new java.util.Date() : null);
+		u.setLockReason(locked ? org.itech.labSampleTracker.enums.UserStatus.LOCKED_BY_ADMIN : null);
+	}
+
+	/** Statut affiché sur la fiche (même règle que la liste). */
+	private static void addStatus(Model model, AppUser u) {
+		org.itech.labSampleTracker.enums.UserStatus st = org.itech.labSampleTracker.enums.UserStatus
+				.of(u.getIsActive(), u.getIsLocked(), u.getPasswordReset());
+		model.addAttribute("userStatus", st);
+		model.addAttribute("userStatusTooltip", st.tooltip(u.getLockReason(), u.getLockedAt()));
+	}
+
 	private boolean currentIsSuperAdmin() {
 		return this.getUserRoles().contains("ROLE_SUPER_ADMIN");
 	}
@@ -226,6 +240,7 @@ public class AppUserController extends BaseController {
 		// is loaded asynchronously via /appuser/data (DataTables server-side).
 		model.addAttribute("userRoles", UserRole.values());
 		model.addAttribute("roleLabels", UserRole.labels());
+		model.addAttribute("userStatuses", org.itech.labSampleTracker.enums.UserStatus.values());
 		model.addAttribute("userTypes", UserType.values());
 		model.addAttribute("regions", regionService.getRegionIdAndName());
 		model.addAttribute("districts", districtService.getDistrictIdAndNames());
@@ -245,13 +260,14 @@ public class AppUserController extends BaseController {
 			@org.springframework.web.bind.annotation.RequestParam(name = "length", defaultValue = "25") int length,
 			@org.springframework.web.bind.annotation.RequestParam(name = "search_text", required = false) String searchText,
 			@org.springframework.web.bind.annotation.RequestParam(name = "role", required = false) List<String> roles,
-			@org.springframework.web.bind.annotation.RequestParam(name = "active", required = false) Boolean activeFlag,
-			@org.springframework.web.bind.annotation.RequestParam(name = "locked", required = false) Boolean lockedFlag,
+			@org.springframework.web.bind.annotation.RequestParam(name = "status", required = false) String statusCode,
 			@org.springframework.web.bind.annotation.RequestParam(name = "region", required = false) Integer regionId,
 			@org.springframework.web.bind.annotation.RequestParam(name = "district", required = false) Integer districtId,
 			@org.springframework.web.bind.annotation.RequestParam(name = "lab", required = false) Integer labId) {
 
 		String search = (searchText == null || searchText.isBlank()) ? null : searchText.trim();
+		org.itech.labSampleTracker.enums.UserStatus status = org.itech.labSampleTracker.enums.UserStatus
+				.fromCode(statusCode);
 		boolean rolesActive = roles != null && !roles.isEmpty();
 		List<String> effectiveRoles = rolesActive ? roles : List.of("__none__");
 
@@ -261,13 +277,24 @@ public class AppUserController extends BaseController {
 
 		org.springframework.data.domain.Page<java.util.Map<String, Object>> p = appuserService
 				.findUsersAdvanced(pageable, search, effectiveRoles, rolesActive,
-						activeFlag, lockedFlag, regionId, districtId, labId);
+						status == null ? null : status.name(), regionId, districtId, labId);
+
+		// Statut unique par priorité, avec son libellé et son infobulle.
+		List<java.util.Map<String, Object>> rows = p.getContent().stream().map(r -> {
+			java.util.Map<String, Object> row = new java.util.LinkedHashMap<>(r);
+			org.itech.labSampleTracker.enums.UserStatus st = org.itech.labSampleTracker.enums.UserStatus.of(
+					(Boolean) r.get("is_active"), (Boolean) r.get("is_locked"), (Boolean) r.get("password_reset"));
+			row.put("status", st.name());
+			row.put("status_label", st.getLabel());
+			row.put("status_tooltip", st.tooltip((String) r.get("lock_reason"), (java.util.Date) r.get("locked_at")));
+			return row;
+		}).toList();
 
 		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
 		out.put("draw", draw);
 		out.put("recordsTotal", p.getTotalElements());
 		out.put("recordsFiltered", p.getTotalElements());
-		out.put("data", p.getContent());
+		out.put("data", rows);
 		return out;
 	}
 
@@ -307,6 +334,7 @@ public class AppUserController extends BaseController {
 		}
 		boolean wasLocked = Boolean.TRUE.equals(u.getIsLocked());
 		u.setIsLocked(!wasLocked);
+		recordLock(u, !wasLocked);
 		u.setLastUpdatedAt(new java.util.Date());
 		u.setLastUpdatedBy(this.getCurrentUserId());
 		appuserService.update(u, false);
@@ -404,6 +432,7 @@ public class AppUserController extends BaseController {
 		userDTO.setDistricts(
 				appuserService.getUserDistricts(id).stream().map(AppUserHasDistrict::getDistrictId).toList());
 		userDTO.setRepassword(null);
+		addStatus(model, appUser);
 		model.addAttribute("userDTO", userDTO);
 		return "user/edit";
 	}
@@ -451,6 +480,9 @@ public class AppUserController extends BaseController {
 			updatedUser.setIsActive(userDTO.isActive());
 			updatedUser.setFirstName(userDTO.getFirstName());
 			updatedUser.setLastName(userDTO.getLastName());
+			if (userDTO.isLocked() != Boolean.TRUE.equals(updatedUser.getIsLocked())) {
+				recordLock(updatedUser, userDTO.isLocked());
+			}
 			updatedUser.setIsLocked(userDTO.isLocked());
 			if (StringUtils.isNotEmpty(userDTO.getPassword())) { // si le mot de passe est defini lors de la
 																	// modification alors on met a jour le mot de passe.
@@ -474,6 +506,7 @@ public class AppUserController extends BaseController {
 			updatedUser.setUserType(userDTO.getUserType().getType());
 			updatedUser.setUserLevel(userDTO.getUserLevel().getLevel());
 			appUser = appuserService.create(updatedUser, passwordMustBeCrypt);
+			addStatus(model, appUser);
 			if (userDTO.getRole().isZoneSupervisor()) {
 				appuserService.replaceZoneSupervisorAssignments(id, userDTO.getRole(), supervisorZones(userDTO));
 			}
