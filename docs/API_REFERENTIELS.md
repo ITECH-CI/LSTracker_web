@@ -62,7 +62,7 @@ Valeurs initiales, dans cet ordre. Le code reprend, en majuscules, la valeur que
 
 ### `entryWindowDays` : fenêtre de saisie des dates
 
-Entier, toujours présent : nombre de jours en arrière autorisés pour une date d'étape (collecte, dépôt, acceptation, analyse, résultats, rejet). Valeur par défaut : 30 ; réglée côté serveur par la propriété `lstracker.saisie.fenetre-jours`.
+Entier, toujours présent : nombre de jours en arrière autorisés pour une date d'étape (collecte, dépôt, acceptation, analyse, résultats, rejet). Valeur par défaut : 30 ; réglée côté serveur par la propriété `lstracker.saisie.fenetre-jours`. La date de prélèvement suit une règle propre (voir plus bas).
 
 **À la saisie** (web, et saisie sur le mobile), une date d'étape doit être :
 
@@ -78,6 +78,16 @@ Le serveur applique cette règle strictement à la saisie web. Le mobile l'appli
 - postérieures à l'instant de réception de plus de 24 heures.
 
 Ces échantillons sont refusés avec le code `DATE_OUT_OF_WINDOW`. Une date antérieure à `aujourd'hui − entryWindowDays` reste acceptée : l'échantillon est enregistré, l'écart est journalisé et la date est inscrite dans la liste des dates à vérifier (table `sample_date_review`).
+
+**Date de prélèvement** (`collection_date`). C'est une date clinique : un prélèvement (un DBS, par exemple) peut attendre longtemps au site avant la collecte. Elle n'est pas soumise à `entryWindowDays` et doit être :
+
+- postérieure ou égale au 1er janvier 2024 ;
+- antérieure ou égale à la date de collecte (`pickup_date`, sinon la date d'enregistrement de la collecte) ;
+- jamais dans le futur (même tolérance d'horloge que les autres dates : 5 minutes sur le web, 24 heures à la synchronisation).
+
+Le serveur applique cette règle sur le web comme à la synchronisation (refus `DATE_OUT_OF_WINDOW`) et n'inscrit jamais la date de prélèvement dans la liste des dates à vérifier. Le mobile applique la même règle et affiche en plus un avertissement, non bloquant, quand la date de prélèvement précède la date de collecte de plus de 60 jours.
+
+Seules les dates saisies ou modifiées sont contrôlées : une date déjà enregistrée et renvoyée telle quelle n'est jamais refusée.
 
 ## Exemple de réponse
 
@@ -132,8 +142,12 @@ Un échantillon peut être refusé individuellement sans que le reste du lot éc
 
 | `code` | Cause |
 |---|---|
-| `TRANSITION_NOT_ALLOWED` | Étape réservée à un autre profil : étapes de laboratoire (acceptation, rejet, analyse, analyse échouée, résultat prêt) envoyées par un compte convoyeur ou de consultation, ou étapes de convoyeur (collecte, dépôt, modification du dépôt avant réception, récupération et remise des résultats) envoyées par un profil de laboratoire. |
-| `DATE_OUT_OF_WINDOW` | Date d'étape impossible : antérieure au 1er janvier 2024, ou postérieure de plus de 24 heures à l'instant de réception. |
+| `TRANSITION_NOT_ALLOWED` | Étape réservée à un autre profil : étapes de laboratoire (acceptation, rejet, analyse, analyse échouée, résultat prêt) envoyées par un compte convoyeur, étapes de convoyeur (collecte, dépôt, récupération et remise des résultats) envoyées par un profil de laboratoire, toute étape envoyée par un compte de consultation, ou modification du dépôt après la réception par le laboratoire. |
+| `DATE_OUT_OF_WINDOW` | Date impossible : antérieure au 1er janvier 2024, postérieure de plus de 24 heures à l'instant de réception, ou date de prélèvement postérieure à la date de collecte. |
+
+Le profil vient du rôle ou du type du compte. Un compte au rôle USER est convoyeur s'il est de type CONVOYEUR, profil de laboratoire s'il est de type BIOLOGISTE, et compte de consultation pure (aucune étape) sinon.
+
+**Pas de recul.** Un envoi qui ramènerait un échantillon à une étape antérieure à celle du serveur (une copie restée à « Transmis » après l'acceptation par le laboratoire, par exemple) n'est pas refusé : le serveur garde son statut et les dates des étapes ultérieures, applique les autres champs autorisés et journalise l'écart. La récupération suivante remet le téléphone à jour.
 
 `message` est rédigé pour être affiché tel quel à l'utilisateur. Un échantillon refusé n'est pas modifié sur le serveur ; le client le garde en attente et peut le renvoyer une fois corrigé.
 
