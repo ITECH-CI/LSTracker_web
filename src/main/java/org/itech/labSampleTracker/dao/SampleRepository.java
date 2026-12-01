@@ -190,7 +190,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 	 * - "stuck" filter: samples with no movement for at least {@code stuckDays} days
 	 * - "only rejected" toggle ({@code onlyRejected}: NON_CONFORM or ANALYSIS_FAILED)
 	 * - geographic scope ({@code accessibleSiteIds})
-	 * - returns a computed {@code tat_days} per row
+	 * - returns a computed {@code tat_days} per row (NULL for a final status without its end date)
 	 *
 	 * Boolean-flag convention is used for nullable list params to avoid
 	 * PostgreSQL type-inference issues with empty/null arrays.
@@ -207,13 +207,9 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "s.analysis_completed_date, s.analysis_released_date, "
 			+ "s.result_collection_date, s.result_delivery_date, "
 			+ "sr2.comment AS rejection_comment, "
-			// TAT : se FIGE sur les statuts terminaux (la date de fin depend du
-			// statut), sinon court depuis la collecte. Sans cela le TAT d'un
-			// dossier clos continue d'augmenter indefiniment.
-			// Cas limite assume : un dossier terminal dont la date de fin n'a
-			// jamais ete saisie retombe sur LOCALTIMESTAMP et continue donc de
-			// courir. C'est voulu : le TAT anormal signale la donnee manquante
-			// plutot que de la masquer derriere une date technique.
+			// TAT : se fige sur la date de l'étape finale (livraison, rejet,
+			// échec d'analyse), sinon court depuis la collecte. Un dossier
+			// terminé sans sa date de fin a un TAT NULL (cf. TatSql.SAMPLE_DAYS).
 			+ TatSql.SAMPLE_DAYS + " AS tat_days, "
 			+ "CAST(FLOOR(EXTRACT(EPOCH FROM (NOW() - GREATEST(s.collection_date, "
 			+ "    COALESCE(s.deliver_at_hub_date, s.collection_date), "

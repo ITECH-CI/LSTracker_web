@@ -26,18 +26,22 @@ public final class TatSql {
 			+ "), 0)::numeric(10,1)";
 
 	/**
-	 * TAT individuel affiché dans la liste des échantillons, en jours entiers :
-	 * même point de départ (collecte), et fin à l'étape terminale — livraison du
-	 * résultat, rejet ou échec d'analyse. Un dossier en cours (ou terminal sans
-	 * date de fin saisie) court jusqu'à maintenant : un TAT anormal signale la
-	 * donnée manquante plutôt que de la masquer. Pour un dossier livré, la
-	 * valeur est celle de {@link #DAYS}, arrondie au jour inférieur.
+	 * TAT individuel affiché dans la liste des échantillons, en jours entiers,
+	 * depuis la collecte :
+	 * <ul>
+	 * <li>dossier terminé : jusqu'à la date de son étape finale (remise du
+	 * résultat, rejet, fin d'analyse pour une analyse échouée) ; NULL si cette
+	 * date n'est pas renseignée, la liste affiche alors « - » ;</li>
+	 * <li>dossier en cours : jusqu'à maintenant.</li>
+	 * </ul>
+	 * Pour un dossier livré, la valeur est celle de {@link #DAYS}, arrondie au
+	 * jour inférieur.
 	 */
-	public static final String SAMPLE_DAYS = "CAST(FLOOR(EXTRACT(EPOCH FROM (COALESCE("
+	public static final String SAMPLE_DAYS = "CAST(FLOOR(EXTRACT(EPOCH FROM ("
 			+ "    CASE ss2.status "
 			+ "      WHEN 'RESULT_ON_SITE' THEN CAST(s.result_delivery_date AS TIMESTAMP) "
 			+ "      WHEN 'NON_CONFORM' THEN CAST(s.rejection_date AS TIMESTAMP) "
 			+ "      WHEN 'ANALYSIS_FAILED' THEN CAST(s.analysis_completed_date AS TIMESTAMP) "
-			+ "      ELSE NULL END, LOCALTIMESTAMP)"
+			+ "      ELSE LOCALTIMESTAMP END"
 			+ "    - CAST(s.collection_date AS TIMESTAMP))) / 86400) AS INT)";
 }

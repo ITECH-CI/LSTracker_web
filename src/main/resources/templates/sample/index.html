@@ -1375,11 +1375,25 @@
       }
 
       // TAT sans coloration (les cibles de délai ne sont pas encore définies).
+      // Dossier terminé sans la date de son étape finale : « - » et l'étape
+      // manquante en infobulle.
+      const TAT_FINAL_STEP = {
+        RESULT_ON_SITE: "remise des résultats",
+        NON_CONFORM: "rejet",
+        ANALYSIS_FAILED: "fin d'analyse",
+      };
       function renderSla(data, type, row) {
-        const days = row.tat_days != null ? row.tat_days : "-";
+        if (type === "sort" || type === "type") return row.tat_days;
+        if (row.tat_days == null) {
+          const step = TAT_FINAL_STEP[row.status_code];
+          const title = step
+            ? "Date de " + step + " non renseignée"
+            : "TAT : jours depuis la collecte";
+          return '<span class="sla-badge" title="' + escapeHtml(title) + '">-</span>';
+        }
         return (
           '<span class="sla-badge" title="TAT : jours depuis la collecte">' +
-          days +
+          row.tat_days +
           " j</span>"
         );
       }
