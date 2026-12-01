@@ -1,6 +1,6 @@
 # Backlog 2.3.0 : points relevés sur la version 2.2.3
 
-Ces points n'ont pas été traités en 2.2.4. Ils complètent le périmètre de la version 2.3.0 (cibles paramétrables, indicateurs du cadre de performance de la DAP, rapports selon les modèles de la DAP, transfert d'échantillons), où ils forment les points 5.1 à 5.7 de `docs/PLAN_2.3.0.md`. Pour chacun : le constat dans la 2.2.3, ce qui est attendu, et ce qui reste à trancher.
+Ces points n'ont pas été traités en 2.2.4. Ils complètent le périmètre de la version 2.3.0 (cibles paramétrables, indicateurs du cadre de performance de la DAP, rapports selon les modèles de la DAP, transfert d'échantillons), où les points 1 à 7 forment les points 5.1 à 5.7 de `docs/PLAN_2.3.0.md` ; les points 8 à 10 viennent des données de production. Pour chacun : le constat dans la 2.2.3, ce qui est attendu, et ce qui reste à trancher.
 
 ## 1. Fiche échantillon en lecture seule pour les profils de consultation
 
@@ -49,3 +49,21 @@ Dans les deux cas, choisir un laboratoire ne doit pas élargir le périmètre : 
 **Constat.** L'utilitaire de test `PostgresSchema`, qui crée le schéma des tests sur PostgreSQL, appelle `new Liquibase(...).update("")`, API dépréciée de Liquibase 4 et appelée à disparaître.
 
 **Attendu.** Remplacer cet appel par la commande `update` de l'API `CommandScope`, ou faire créer le schéma par le démarrage Spring comme les autres tests sur PostgreSQL. Aucun effet sur l'application, qui applique les changesets par l'intégration Spring Boot.
+
+## 8. Version minimale du mobile à la synchronisation
+
+**Constat.** Des téléphones restés sur une version antérieure continuent d'envoyer des échantillons sans les champs devenus obligatoires depuis (par exemple la nature du prélèvement), et rien ne permet de savoir quelle version chaque compte utilise.
+
+**Attendu.** Le mobile envoie sa version à chaque synchronisation ; en dessous de la version minimale fixée sur le serveur, l'envoi est refusé avec un message explicite qui invite à mettre l'application à jour, sans perte de la file locale, qui repart une fois le mobile mis à jour. Un écran d'administration liste la dernière version utilisée par chaque compte.
+
+## 9. Suppression de la colonne `sample.sample_conveyor_id`
+
+**Constat.** La colonne `sample.sample_conveyor_id` n'est jamais renseignée en production : le convoyeur d'un échantillon passe par `sample_retrieving.app_user_id`.
+
+**Attendu.** Supprimer la colonne par un changeset Liquibase, avec le champ `sampleConveyorId` de l'entité et ses lectures (fiche web de l'échantillon, journal d'activité). Le champ `sample_conveyor` de la synchronisation mobile reste accepté et ignoré à l'envoi, et n'est plus renvoyé à la récupération, pour ne pas casser les mobiles déjà déployés.
+
+## 10. Échantillons ni acceptés ni rejetés au laboratoire
+
+**Constat.** 17 222 échantillons ne sont ni acceptés ni rejetés au laboratoire, dont 55 % de ceux de 2026.
+
+**À analyser.** Répartir ces échantillons par laboratoire avec la DAP, pour distinguer un défaut de saisie de l'acceptation dans LSTracker d'un échantillon réellement non reçu, et décider du traitement de l'existant.
