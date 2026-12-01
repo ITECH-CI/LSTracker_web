@@ -513,34 +513,32 @@ public class SampleSyncService {
 					: null;
 		}
 
-		s.getRequesterSiteId();
-
-		String fromSiteName = s.getRequesterSiteName();
-		String fromSiteCode = s.getRequesterSiteCode();
-		Long fromSiteId = s.getRequesterSiteId();
-
 		SampleRetrieving sampleRetrieving = null;
-
 		if (ObjectUtils.isNotEmpty(s.getSampleRetrievingId())) {
 			sampleRetrieving = retrievingService.getOne(s.getSampleRetrievingId());
 		}
 
-		if (ObjectUtils.isNotEmpty(sampleRetrieving)) {
-			Site requesterSite = sampleRetrieving.getSite();
-			if (ObjectUtils.isNotEmpty(requesterSite)) {
-				if (ObjectUtils.isNotEmpty(fromSiteName)) {
-					fromSiteName = requesterSite.getName();
-				}
-				if (ObjectUtils.isNotEmpty(fromSiteCode)) {
-					fromSiteCode = requesterSite.getDhisCode();
-				}
-				if (ObjectUtils.isNotEmpty(fromSiteId)) {
-					fromSiteId = requesterSite.getId().longValue();
-				}
-			}
+		// Site de l'échantillon, même règle que le tableau de bord : le site de
+		// la collecte l'emporte dès qu'il existe (nom, code et identifiant),
+		// sinon le site demandeur.
+		Site collectionSite = sampleRetrieving != null ? sampleRetrieving.getSite() : null;
+		String fromSiteName;
+		String fromSiteCode;
+		Long fromSiteId;
+		if (collectionSite != null) {
+			fromSiteName = collectionSite.getName();
+			fromSiteCode = collectionSite.getDhisCode();
+			fromSiteId = collectionSite.getId() != null ? collectionSite.getId().longValue() : null;
+		} else {
+			fromSiteName = s.getRequesterSiteName();
+			fromSiteCode = s.getRequesterSiteCode();
+			fromSiteId = s.getRequesterSiteId();
 		}
-		String pickupDate = DateUtils.toIso(
-				ObjectUtils.isEmpty(s.getPickupDate()) ? s.getPickupDate() : sampleRetrieving.getSampleRetrieveDate());
+
+		// Date d'enlèvement : celle de l'échantillon, sinon celle de la collecte.
+		Date pickup = s.getPickupDate() != null ? s.getPickupDate()
+				: (sampleRetrieving != null ? sampleRetrieving.getSampleRetrieveDate() : null);
+		String pickupDate = DateUtils.toIso(pickup);
 
 		return SampleDto.builder().external_id(String.valueOf(s.getId())).uuid(uuid)
 				.sample_conveyor(s.getSampleConveyorId()).referring_sample_id(s.getSampleReferringId())
