@@ -38,6 +38,8 @@
 		relativeToChangelogFile="true" />
 	<include file="./add_sample_zone_check.xml"
 		relativeToChangelogFile="true" />
+	<include file="./add_sample_nature_referential.xml"
+		relativeToChangelogFile="true" />
 
 
 
