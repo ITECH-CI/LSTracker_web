@@ -62,6 +62,13 @@ public class Sample implements Serializable {
 	@Column(name = "sample_nature", nullable = false)
 	private String sampleNature;
 
+	/**
+	 * Rattachement de sampleNature au référentiel des natures du prélèvement ;
+	 * null si le texte saisi n'y correspond pas (il reste alors tel quel).
+	 */
+	@Column(name = "sample_nature_id")
+	private Integer sampleNatureId;
+
 	@Column(name = "sample_status_id", nullable = false)
 	private Integer sampleStatusId;
 

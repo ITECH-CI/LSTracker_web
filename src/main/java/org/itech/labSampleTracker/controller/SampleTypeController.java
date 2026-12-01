@@ -102,7 +102,7 @@ public class SampleTypeController extends BaseController {
 			String name = StringUtils.trimToNull(sampletype.getName());
 			if (name == null) {
 				redirectAttributes.addFlashAttribute("message_error",
-						"Le nom du type d'échantillon est obligatoire");
+						"Le code de la nature du bilan est obligatoire");
 				redirectAttributes.addFlashAttribute("sampletype", sampletype);
 				return "redirect:/sampletype/new";
 			}
@@ -110,7 +110,7 @@ public class SampleTypeController extends BaseController {
 			SampleType existing = sampletypeService.findByName(name);
 			if (existing != null) {
 				redirectAttributes.addFlashAttribute("message_error",
-						"Un type d'échantillon nommé « " + name + " » existe déjà");
+						"Une nature du bilan de code « " + name + " » existe déjà");
 				redirectAttributes.addFlashAttribute("sampletype", sampletype);
 				return "redirect:/sampletype/new";
 			}
@@ -120,16 +120,19 @@ public class SampleTypeController extends BaseController {
 			if (sampletype.getIsActive() == null) {
 				sampletype.setIsActive(Boolean.TRUE);
 			}
+			if (sampletype.getDisplayOrder() == null) {
+				sampletype.setDisplayOrder(0);
+			}
 
 			SampleType data = sampletypeService.create(sampletype);
 			if (data != null) {
 				redirectAttributes.addFlashAttribute("message_success",
-						"Type d'échantillon « " + name + " » ajouté avec succès");
+						"Nature du bilan « " + name + " » ajoutée avec succès");
 				return "redirect:/sampletype";
 			}
 
 			redirectAttributes.addFlashAttribute("message_error",
-					"Impossible d'ajouter le type d'échantillon");
+					"Impossible d'ajouter la nature du bilan");
 			redirectAttributes.addFlashAttribute("sampletype", sampletype);
 		} catch (Exception e) {
 			redirectAttributes.addFlashAttribute("message_error", e.getMessage());
@@ -148,7 +151,7 @@ public class SampleTypeController extends BaseController {
 			try {
 				sampletype = sampletypeService.getOne(id);
 				if (ObjectUtils.isEmpty(sampletype)) {
-					throw new ResourceNotFoundException("Impossible de retrouver ce type d'échantillon");
+					throw new ResourceNotFoundException("Impossible de retrouver cette nature du bilan");
 				}
 			} catch (Exception ex) {
 				model.addAttribute("message_error", ex.getMessage());
@@ -169,14 +172,14 @@ public class SampleTypeController extends BaseController {
 			toUpdate = sampletypeService.getOne(id);
 			if (ObjectUtils.isEmpty(toUpdate)) {
 				redirectAttributes.addFlashAttribute("message_error",
-						"Impossible de retrouver ce type d'échantillon");
+						"Impossible de retrouver cette nature du bilan");
 				return "redirect:/sampletype";
 			}
 
 			String name = StringUtils.trimToNull(sampletype.getName());
 			if (name == null) {
 				redirectAttributes.addFlashAttribute("message_error",
-						"Le nom du type d'échantillon est obligatoire");
+						"Le code de la nature du bilan est obligatoire");
 				redirectAttributes.addFlashAttribute("sampletype", sampletype);
 				return "redirect:/sampletype/update/" + id;
 			}
@@ -184,7 +187,7 @@ public class SampleTypeController extends BaseController {
 			SampleType duplicate = sampletypeService.findByName(name);
 			if (duplicate != null && !duplicate.getId().equals(id)) {
 				redirectAttributes.addFlashAttribute("message_error",
-						"Un autre type d'échantillon porte déjà le nom « " + name + " »");
+						"Une autre nature du bilan porte déjà le code « " + name + " »");
 				redirectAttributes.addFlashAttribute("sampletype", sampletype);
 				return "redirect:/sampletype/update/" + id;
 			}
@@ -193,6 +196,7 @@ public class SampleTypeController extends BaseController {
 			// collection d'echantillons rattaches restent ceux de l'entite.
 			toUpdate.setName(name);
 			toUpdate.setDescription(sampletype.getDescription());
+			toUpdate.setDisplayOrder(sampletype.getDisplayOrder() != null ? sampletype.getDisplayOrder() : 0);
 			toUpdate.setIsActive(sampletype.getIsActive() != null ? sampletype.getIsActive() : Boolean.FALSE);
 
 			sampletypeService.update(toUpdate);
@@ -215,16 +219,16 @@ public class SampleTypeController extends BaseController {
 		long used = sampletypeService.countSamples(id);
 		if (used > 0) {
 			redirectAttributes.addFlashAttribute("message_error",
-					"Impossible de supprimer ce type : il est utilisé par " + used
-							+ " échantillon(s). Désactivez-le plutôt.");
+					"Impossible de supprimer cette nature : elle est utilisée par " + used
+							+ " échantillon(s). Désactivez-la plutôt.");
 			return "redirect:/sampletype";
 		}
 
 		boolean ok = sampletypeService.delete(id);
 		if (ok) {
-			redirectAttributes.addFlashAttribute("message_success", "Type d'échantillon supprimé avec succès");
+			redirectAttributes.addFlashAttribute("message_success", "Nature du bilan supprimée avec succès");
 		} else {
-			redirectAttributes.addFlashAttribute("message_error", "Impossible de supprimer ce type d'échantillon");
+			redirectAttributes.addFlashAttribute("message_error", "Impossible de supprimer cette nature du bilan");
 		}
 		return "redirect:/sampletype";
 	}

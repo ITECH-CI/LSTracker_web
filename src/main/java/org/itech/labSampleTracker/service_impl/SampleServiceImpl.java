@@ -1095,7 +1095,7 @@ public class SampleServiceImpl implements SampleService {
 			Integer regionId, Integer districtId, Integer siteId, Integer labId, String labType,
 			Date startDate, Date endDate,
 			List<Integer> statusIds, List<Integer> typeIds,
-			List<String> natures,
+			List<Integer> natureIds,
 			List<Integer> accessibleSiteIds,
 			String searchText, Boolean onlyRejected,
 			Integer stuckDays,
@@ -1103,7 +1103,7 @@ public class SampleServiceImpl implements SampleService {
 
 		boolean statusActive = statusIds != null && !statusIds.isEmpty();
 		boolean typeActive = typeIds != null && !typeIds.isEmpty();
-		boolean naturesActive = natures != null && !natures.isEmpty();
+		boolean naturesActive = natureIds != null && !natureIds.isEmpty();
 		boolean accessibleActive = accessibleSiteIds != null && !accessibleSiteIds.isEmpty();
 		boolean stuckActive = stuckDays != null && stuckDays > 0;
 		String search = (searchText == null || searchText.isBlank()) ? null : searchText.trim();
@@ -1115,7 +1115,7 @@ public class SampleServiceImpl implements SampleService {
 				regionId, districtId, siteId, labId, labType, startDate, endDate,
 				statusActive ? statusIds : Collections.singletonList(-1), statusActive,
 				typeActive ? typeIds : Collections.singletonList(-1), typeActive,
-				naturesActive ? natures : Collections.singletonList("__none__"), naturesActive,
+				naturesActive ? natureIds : Collections.singletonList(-1), naturesActive,
 				accessibleActive ? accessibleSiteIds : Collections.singletonList(-1), accessibleActive,
 				search,
 				onlyRej,
@@ -1146,7 +1146,8 @@ public class SampleServiceImpl implements SampleService {
 
 	@Override
 	public List<Map<String, String>> getAll(Integer region, Integer district, Integer site, Integer lab, String labType, Date startDate,
-			Date endDate, Integer status, Integer sampleType, String patientIdentifier, List<Integer> accessibleSiteIds) {
+			Date endDate, Integer status, Integer sampleType, List<Integer> natureIds, String patientIdentifier,
+			List<Integer> accessibleSiteIds) {
 		StringBuffer sql = new StringBuffer();
 		sql.append(" SELECT s.id,"
 				+ " reg.name AS region, d.name AS district, site.name AS site, concat(au.last_name,' ', au.first_name) rider, "
@@ -1165,7 +1166,7 @@ public class SampleServiceImpl implements SampleService {
 				+ "to_char(result_delivery_date,'dd/MM/yyyy HH24:MI') result_delivery_date, "// 21
 				+ "srt.rejection_type rejection_type,  to_char(s.result_reported_date,'dd/MM/yyyy HH24:MI') result_reported_date,   "// 23
 				+ "to_char(COALESCE(s.pickup_date, sr.sample_retrieve_date),'dd/MM/yyyy HH24:MI') pickup_date, "// 24
-				+ " s.sample_nature, "
+				+ " COALESCE(sn.label, s.sample_nature) AS sample_nature, "
 				+ "CAST(DATE_PART('DAY', COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date) - COALESCE(s.pickup_date,s.collection_date)) AS INTEGER), "
 				+ "CAST(DATE_PART('DAY', COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date) - COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date)) AS INTEGER), "
 				+ "CAST(DATE_PART('DAY', COALESCE(s.result_reported_date, s.analysis_released_date, now()) - COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date)) AS INTEGER), "
@@ -1178,6 +1179,7 @@ public class SampleServiceImpl implements SampleService {
 				+ "sample_retrieving sr ON s.sample_retrieving_id = sr.id LEFT JOIN "
 				+ "site ON site.id = COALESCE(sr.site_id, s.requester_site_id) LEFT JOIN district d ON d.id = site.district_id "
 				+ " LEFT JOIN region reg ON reg.id = d.region_id LEFT JOIN sample_rejection sr2 on sr2.sample_id = s.id "
+				+ " LEFT JOIN sample_nature sn ON sn.id = s.sample_nature_id "
 				+ " LEFT JOIN sample_rejection_type srt on srt.id = sr2.sample_rejection_type_id "
 				+ " LEFT JOIN lab ON lab.id = s.reference_lab_id LEFT JOIN lab hub ON hub.id = s.hub_id LEFT JOIN "
 				+ " lab destination_lab ON destination_lab.id = s.destination_lab_id  "
@@ -1201,6 +1203,9 @@ public class SampleServiceImpl implements SampleService {
 			sql.append(" AND (:status IS NULL OR ss2.id = :status)");
 		if (ObjectUtils.isNotEmpty(sampleType))
 			sql.append(" AND st.id = :sampleType ");
+		boolean natureFiltered = natureIds != null && !natureIds.isEmpty();
+		if (natureFiltered)
+			sql.append(" AND s.sample_nature_id IN (:natureIds) ");
 		if (ObjectUtils.isNotEmpty(patientIdentifier))
 			sql.append("AND s.patient_identifier LIKE CONCAT('%', :patientIdentifier , '%')");
 
@@ -1224,6 +1229,10 @@ public class SampleServiceImpl implements SampleService {
 				query.setParameter("status", status);
 			if (ObjectUtils.isNotEmpty(sampleType))
 				query.setParameter("sampleType", sampleType);
+			if (natureFiltered)
+				query.setParameter("natureIds", natureIds);
+			if (ObjectUtils.isNotEmpty(patientIdentifier))
+				query.setParameter("patientIdentifier", patientIdentifier);
 			if (labType != null)
 				query.setParameter("labType", labType);
 			query.setParameter("startDate", startDate);

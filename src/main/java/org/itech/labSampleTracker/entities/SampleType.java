@@ -56,6 +56,10 @@ private static final long serialVersionUID = 1L;
     @Column(name="is_active", nullable=false)
     private Boolean isActive ;
 
+    /** Ordre d'affichage dans les listes de saisie et dans /api_v2/meta/full. */
+    @Column(name="display_order", nullable=false)
+    private Integer displayOrder = 0;
+
 
         @OneToMany(mappedBy="sampleType")
     private List<Sample> listOfSample ; 

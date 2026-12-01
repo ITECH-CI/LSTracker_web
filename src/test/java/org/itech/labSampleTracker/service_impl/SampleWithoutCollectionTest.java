@@ -224,7 +224,7 @@ class SampleWithoutCollectionTest {
 				.addValue("startDate", java.sql.Date.valueOf(START)).addValue("endDate", java.sql.Date.valueOf(END))
 				.addValue("statusIds", List.of(-1)).addValue("statusIdsActive", false)
 				.addValue("typeIds", List.of(-1)).addValue("typeIdsActive", false)
-				.addValue("natures", List.of("__none__")).addValue("naturesActive", false)
+				.addValue("natureIds", List.of(-1)).addValue("natureIdsActive", false)
 				.addValue("accessibleSiteIds", List.of(-1)).addValue("accessibleSiteIdsActive", false)
 				.addValue("searchText", null).addValue("onlyRejected", false)
 				.addValue("stuckDays", 0).addValue("stuckActive", false);

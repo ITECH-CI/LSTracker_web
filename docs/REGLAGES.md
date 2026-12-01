@@ -92,6 +92,7 @@ docker exec lst_prod_db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c \
 | Mémoire de la JVM | 75 % du plafond du conteneur | `JAVA_OPTS` (compose) | La JVM respecte la limite du conteneur ; arrêt propre et redémarrage en cas de mémoire épuisée. |
 | Synchronisation OpenELIS | lots de 200, toutes les 30 min, 5 essais par échantillon | `.env` (`OEDATAREPO_*`) | Charge étalée ; un échantillon introuvable n'est pas réinterrogé indéfiniment. |
 | Durée du jeton mobile | 30 jours | `.env` (`JWT_EXPIRATION_MINUTES`) | Terrain souvent hors ligne. |
+| Fenêtre de saisie des dates | 30 jours en arrière | `.env` (`SAISIE_FENETRE_JOURS`) | Saisie web : aucune date d'étape plus ancienne ni future. Synchronisation : seules les dates impossibles sont refusées ; une date plus ancienne est acceptée et inscrite dans `sample_date_review` (dates à vérifier). Valeur transmise au mobile par `/api_v2/meta/full`. |
 | Ressources statiques | cache navigateur 1 an, empreinte dans l'URL | `MvcConfig` | Pages plus rapides ; un fichier modifié change d'URL. |
 | Téléversement | 25 Mo par fichier | `application.properties` | Manuels d'aide PDF. |
 | Purges des journaux | chaque nuit (3 h 30 et 3 h 40), 12 mois conservés | propriétés `lstracker.connection-log.purge-cron` et `lstracker.activity-log.purge-cron` | Données personnelles limitées dans le temps. |

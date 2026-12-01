@@ -27,7 +27,7 @@ class SampleListQueryTest {
 		for (String sql : new String[] { q.value(), q.countQuery() }) {
 			assertTrue(sql.contains("flt.lab_type = CAST(:labType AS VARCHAR)"), sql);
 			assertTrue(sql.contains("s.collection_date < CAST(:endDate AS DATE) + 1"), sql);
-			assertTrue(sql.contains("(:naturesActive = FALSE OR s.sample_nature IN (:natures))"), sql);
+			assertTrue(sql.contains("(:natureIdsActive = FALSE OR s.sample_nature_id IN (:natureIds))"), sql);
 		}
 	}
 }

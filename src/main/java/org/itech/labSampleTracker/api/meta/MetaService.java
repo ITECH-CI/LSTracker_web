@@ -10,6 +10,7 @@ import org.itech.labSampleTracker.api.meta.MetaDtos.CircuitDto;
 import org.itech.labSampleTracker.api.meta.MetaDtos.CircuitSiteDto;
 import org.itech.labSampleTracker.api.meta.MetaDtos.LabDto;
 import org.itech.labSampleTracker.api.meta.MetaDtos.MetaFullResponse;
+import org.itech.labSampleTracker.api.meta.MetaDtos.ReferenceDto;
 import org.itech.labSampleTracker.api.meta.MetaDtos.RejectionTypeDto;
 import org.itech.labSampleTracker.api.meta.MetaDtos.SiteDto;
 import org.itech.labSampleTracker.entities.AppUser;
@@ -24,6 +25,15 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class MetaService {
+	@Autowired
+	private org.itech.labSampleTracker.dao.SampleTypeRepository sampleTypeRepository;
+
+	@Autowired
+	private org.itech.labSampleTracker.service.SampleNatureService sampleNatureService;
+
+	@Autowired
+	private org.itech.labSampleTracker.helper.DateEntryWindow dateEntryWindow;
+
 	@Autowired
 	private CircuitService circuitService;
 
@@ -110,8 +120,30 @@ public class MetaService {
 		var version = "v-" + labs.size() + "-" + circuits.size() + "-" + sites.size() + "-" + rejections.size() + "-"
 				+ Instant.now().toString();
 
-		return new MetaFullResponse(version, labs, circuits, sites, rejections, circuitSites, allLabs);
+		return new MetaFullResponse(version, labs, circuits, sites, rejections, circuitSites, allLabs,
+				sampleTypes(), sampleNatures(), dateEntryWindow.days());
 	}
+
+	/** Natures du bilan : code = name, libellé = description (ou name si elle est vide). */
+	List<ReferenceDto> sampleTypes() {
+		return sampleTypeRepository.findAll().stream()
+				.map(t -> new ReferenceDto(t.getId().longValue(), t.getName(),
+						org.apache.commons.lang3.StringUtils.isBlank(t.getDescription()) ? t.getName()
+								: t.getDescription().trim(),
+						Boolean.TRUE.equals(t.getIsActive()), t.getDisplayOrder() == null ? 0 : t.getDisplayOrder()))
+				.sorted(REFERENCE_ORDER).collect(Collectors.toList());
+	}
+
+	List<ReferenceDto> sampleNatures() {
+		return sampleNatureService.findAllOrdered().stream()
+				.map(n -> new ReferenceDto(n.getId().longValue(), n.getCode(), n.getLabel(),
+						Boolean.TRUE.equals(n.getIsActive()), n.getDisplayOrder() == null ? 0 : n.getDisplayOrder()))
+				.sorted(REFERENCE_ORDER).collect(Collectors.toList());
+	}
+
+	static final java.util.Comparator<ReferenceDto> REFERENCE_ORDER = java.util.Comparator
+			.comparingInt(ReferenceDto::order)
+			.thenComparing(ReferenceDto::label, String.CASE_INSENSITIVE_ORDER);
 
 	private LabDto toLabDto(Map<String, Object> l) {
 		return new LabDto(Long.parseLong(l.get("id").toString()), l.get("name").toString(),

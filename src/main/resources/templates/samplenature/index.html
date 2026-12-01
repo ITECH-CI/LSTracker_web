@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:th="http://www.thymeleaf.org"
+	xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6">
+
+<head th:replace="~{fragments/header :: head}">
+<title>Nature du prélèvement</title>
+</head>
+
+<body class="sb-nav-fixed">
+
+<style>
+.list-wrap { max-width: 1000px; margin: 0 auto; padding-bottom: 3rem; }
+.list-header {
+	display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;
+	padding: 1rem 1.25rem; background: #fff; border: 1px solid #e6e9f3; border-radius: 6px;
+	margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.03);
+}
+.list-header h1 { font-size: 1.05rem; margin: 0; color: #1f2937; font-weight: 600; }
+.list-header h1 i { color: #4f46e5; margin-right: .35rem; }
+.list-header .meta { font-size: .8rem; color: #6b7280; }
+.section-card {
+	background: #fff; border: 1px solid #e6e9f3; border-radius: 6px;
+	margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.03);
+}
+.section-card .section-header {
+	padding: .75rem 1.25rem; border-bottom: 1px solid #e6e9f3; background: #f8fafc; border-radius: 6px 6px 0 0;
+}
+.section-card .section-header h2 { font-size: .95rem; margin: 0; color: #1f2937; font-weight: 600; }
+.section-card .section-body { padding: 0; }
+.section-card .section-body.padded { padding: 1rem 1.25rem; }
+table.natures { margin: 0; font-size: .85rem; }
+table.natures th { font-size: .72rem; text-transform: uppercase; color: #6b7280; font-weight: 600; }
+.pill { display: inline-block; font-size: .72rem; padding: .1rem .5rem; border-radius: 4px; font-weight: 600; }
+.pill.on { background: #dcfce7; color: #166534; }
+.pill.off { background: #f3f4f6; color: #6b7280; }
+.row-actions form { display: inline; }
+</style>
+
+	<div class="d-flex" id="wrapper">
+		<div id="page-content-wrapper">
+			<div th:insert="~{fragments/header :: header(content='Nature du prélèvement', module='samplenature')}"></div>
+
+			<div class="container-fluid py-3 list-wrap">
+				<div class="list-header">
+					<div>
+						<h1><i class="fas fa-tint"></i>Nature du prélèvement</h1>
+						<div class="meta">Proposée à la saisie de la collecte. Une nature se désactive, elle ne se supprime pas.</div>
+					</div>
+					<div class="ms-auto" sec:authorize="hasAnyRole('ADMIN','SUPER_ADMIN')">
+						<a th:href="@{/samplenature/new}" class="btn btn-sm btn-primary">
+							<i class="fas fa-plus me-1"></i> Nouvelle nature
+						</a>
+					</div>
+				</div>
+
+				<div th:if="${message_error != null}" class="alert alert-danger" th:text="${message_error}"></div>
+				<div th:if="${message_success != null}" class="alert alert-success" th:text="${message_success}"></div>
+
+				<div class="section-card">
+					<div class="section-body">
+						<table class="table table-hover natures" id="natureTable">
+							<thead>
+								<tr>
+									<th>Ordre</th>
+									<th>Code</th>
+									<th>Libellé</th>
+									<th>Statut</th>
+									<th sec:authorize="hasAnyRole('ADMIN','SUPER_ADMIN')"></th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr th:each="n : ${natures}">
+									<td th:text="${n.displayOrder}">1</td>
+									<td><code th:text="${n.code}">DBS</code></td>
+									<td th:text="${n.label}">DBS</td>
+									<td>
+										<span th:if="${n.isActive}" class="pill on">Active</span>
+										<span th:unless="${n.isActive}" class="pill off">Désactivée</span>
+									</td>
+									<td class="row-actions text-end" sec:authorize="hasAnyRole('ADMIN','SUPER_ADMIN')">
+										<a th:href="@{'/samplenature/update/' + ${n.id}}" class="btn btn-sm btn-outline-secondary"
+											title="Modifier"><i class="fas fa-pen"></i></a>
+										<form th:if="${n.isActive}" th:action="@{'/samplenature/' + ${n.id} + '/deactivate'}" method="post"
+											onsubmit="return confirm('Désactiver cette nature ? Elle ne sera plus proposée à la saisie.');">
+											<button type="submit" class="btn btn-sm btn-outline-warning" title="Désactiver">
+												<i class="fas fa-toggle-on"></i></button>
+										</form>
+										<form th:unless="${n.isActive}" th:action="@{'/samplenature/' + ${n.id} + '/activate'}" method="post">
+											<button type="submit" class="btn btn-sm btn-outline-success" title="Réactiver">
+												<i class="fas fa-toggle-off"></i></button>
+										</form>
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
+
+				<div class="section-card" th:if="${!#lists.isEmpty(unrecognized)}" id="unrecognized">
+					<div class="section-header">
+						<h2><i class="fas fa-question-circle"></i> Natures saisies non reconnues</h2>
+					</div>
+					<div class="section-body padded">
+						<p class="small text-muted mb-2">Ces textes ont été saisis dans des échantillons mais ne correspondent
+							à aucun code du référentiel. Ils restent dans les échantillons, tels quels.</p>
+						<table class="table table-sm natures">
+							<thead><tr><th>Texte saisi</th><th>Échantillons</th></tr></thead>
+							<tbody>
+								<tr th:each="u : ${unrecognized}">
+									<td th:text="${u[0]}">Sang</td>
+									<td th:text="${u[1]}">3</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<footer class="py-4 bg-light mt-auto" th:insert="~{fragments/footer :: footer}"></footer>
+	<script th:src="@{/webjars/jquery/3.6.0/jquery.min.js}"></script>
+	<script th:src="@{/webjars/bootstrap/5.1.3/js/bootstrap.bundle.min.js}"></script>
+	<script th:src="@{/webjars/font-awesome/5.15.4/js/all.js}"></script>
+</body>
+</html>

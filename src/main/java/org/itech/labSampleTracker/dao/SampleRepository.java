@@ -190,13 +190,13 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 	 * - "stuck" filter: samples with no movement for at least {@code stuckDays} days
 	 * - "only rejected" toggle ({@code onlyRejected}: NON_CONFORM or ANALYSIS_FAILED)
 	 * - geographic scope ({@code accessibleSiteIds})
-	 * - returns a computed {@code tat_days} and {@code sla_color} (green/orange/red) per row
+	 * - returns a computed {@code tat_days} per row (NULL for a final status without its end date)
 	 *
 	 * Boolean-flag convention is used for nullable list params to avoid
 	 * PostgreSQL type-inference issues with empty/null arrays.
 	 */
 	@Query(value = "SELECT s.id, reg.name AS region, d.name AS district, site.name AS site, "
-			+ "st.name AS sample_type, st.id AS sample_type_id, s.sample_nature, "
+			+ "st.name AS sample_type, st.id AS sample_type_id, COALESCE(sn.label, s.sample_nature) AS sample_nature, "
 			+ "s.sample_identifier, s.patient_identifier, s.collection_date, "
 			+ "destination_lab.lab_name AS destination_lab, "
 			+ "ss2.description AS status, ss2.status AS status_code, ss2.id AS status_id, "
@@ -207,13 +207,9 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "s.analysis_completed_date, s.analysis_released_date, "
 			+ "s.result_collection_date, s.result_delivery_date, "
 			+ "sr2.comment AS rejection_comment, "
-			// TAT : se FIGE sur les statuts terminaux (la date de fin depend du
-			// statut), sinon court depuis la collecte. Sans cela le TAT d'un
-			// dossier clos continue d'augmenter indefiniment.
-			// Cas limite assume : un dossier terminal dont la date de fin n'a
-			// jamais ete saisie retombe sur LOCALTIMESTAMP et continue donc de
-			// courir. C'est voulu : le TAT anormal signale la donnee manquante
-			// plutot que de la masquer derriere une date technique.
+			// TAT : se fige sur la date de l'étape finale (livraison, rejet,
+			// échec d'analyse), sinon court depuis la collecte. Un dossier
+			// terminé sans sa date de fin a un TAT NULL (cf. TatSql.SAMPLE_DAYS).
 			+ TatSql.SAMPLE_DAYS + " AS tat_days, "
 			+ "CAST(FLOOR(EXTRACT(EPOCH FROM (NOW() - GREATEST(s.collection_date, "
 			+ "    COALESCE(s.deliver_at_hub_date, s.collection_date), "
@@ -223,15 +219,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "    COALESCE(s.analysis_completed_date, s.collection_date), "
 			+ "    COALESCE(s.result_collection_date, s.collection_date), "
 			+ "    COALESCE(s.result_delivery_date, s.collection_date)"
-			+ "))) / 86400) AS INT) AS days_since_last_movement, "
-			// Les statuts terminaux sont traites par les deux premieres branches,
-			// donc les seuils 3/7 j ne concernent que les dossiers encore en
-			// cours : NOW() y est la bonne reference.
-			+ "CASE WHEN ss2.status IN ('RESULT_ON_SITE') THEN 'green' "
-			+ "     WHEN ss2.status IN ('NON_CONFORM','ANALYSIS_FAILED') THEN 'red' "
-			+ "     WHEN FLOOR(EXTRACT(EPOCH FROM (NOW() - s.collection_date)) / 86400) < 3 THEN 'green' "
-			+ "     WHEN FLOOR(EXTRACT(EPOCH FROM (NOW() - s.collection_date)) / 86400) < 7 THEN 'orange' "
-			+ "     ELSE 'red' END AS sla_color "
+			+ "))) / 86400) AS INT) AS days_since_last_movement "
 			+ "FROM sample s "
 			+ "JOIN sample_type st ON st.id = s.sample_type_id "
 			+ "JOIN sample_status ss2 ON ss2.id = s.sample_status_id "
@@ -243,6 +231,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "LEFT JOIN lab ON lab.id = s.reference_lab_id "
 			+ "LEFT JOIN lab hub ON hub.id = s.hub_id "
 			+ "LEFT JOIN lab destination_lab ON destination_lab.id = s.destination_lab_id "
+			+ "LEFT JOIN sample_nature sn ON sn.id = s.sample_nature_id "
 			+ "WHERE (CAST(:regionId AS INT) IS NULL OR reg.id = CAST(:regionId AS INT)) "
 			+ "AND (CAST(:districtId AS INT) IS NULL OR d.id = CAST(:districtId AS INT)) "
 			+ "AND (CAST(:siteId AS INT) IS NULL OR site.id = CAST(:siteId AS INT)) "
@@ -253,7 +242,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "     WHERE flt.id = s.destination_lab_id AND flt.lab_type = CAST(:labType AS VARCHAR))) "
 			+ "AND (:statusIdsActive = FALSE OR ss2.id IN (:statusIds)) "
 			+ "AND (:typeIdsActive = FALSE OR st.id IN (:typeIds)) "
-			+ "AND (:naturesActive = FALSE OR s.sample_nature IN (:natures)) "
+			+ "AND (:natureIdsActive = FALSE OR s.sample_nature_id IN (:natureIds)) "
 			+ "AND (:accessibleSiteIdsActive = FALSE OR site.id IN (:accessibleSiteIds)) "
 			+ "AND (CAST(:searchText AS TEXT) IS NULL OR ("
 			+ "      s.sample_identifier ILIKE CONCAT('%', CAST(:searchText AS TEXT), '%') "
@@ -282,8 +271,8 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'site' THEN site.name END DESC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'sample_type' THEN st.name END ASC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'sample_type' THEN st.name END DESC NULLS LAST, "
-			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'sample_nature' THEN s.sample_nature END ASC NULLS LAST, "
-			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'sample_nature' THEN s.sample_nature END DESC NULLS LAST, "
+			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'sample_nature' THEN COALESCE(sn.label, s.sample_nature) END ASC NULLS LAST, "
+			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'sample_nature' THEN COALESCE(sn.label, s.sample_nature) END DESC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'patient_identifier' THEN s.patient_identifier END ASC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'desc' AND :sortKey = 'patient_identifier' THEN s.patient_identifier END DESC NULLS LAST, "
 			+ "  CASE WHEN :sortDir = 'asc' AND :sortKey = 'sample_identifier' THEN s.sample_identifier END ASC NULLS LAST, "
@@ -320,7 +309,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 					+ "     WHERE flt.id = s.destination_lab_id AND flt.lab_type = CAST(:labType AS VARCHAR))) "
 					+ "AND (:statusIdsActive = FALSE OR ss2.id IN (:statusIds)) "
 					+ "AND (:typeIdsActive = FALSE OR st.id IN (:typeIds)) "
-					+ "AND (:naturesActive = FALSE OR s.sample_nature IN (:natures)) "
+					+ "AND (:natureIdsActive = FALSE OR s.sample_nature_id IN (:natureIds)) "
 					+ "AND (:accessibleSiteIdsActive = FALSE OR site.id IN (:accessibleSiteIds)) "
 					+ "AND (CAST(:searchText AS TEXT) IS NULL OR ("
 					+ "      s.sample_identifier ILIKE CONCAT('%', CAST(:searchText AS TEXT), '%') "
@@ -345,7 +334,7 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			@Param("startDate") Date startDate, @Param("endDate") Date endDate,
 			@Param("statusIds") List<Integer> statusIds, @Param("statusIdsActive") Boolean statusIdsActive,
 			@Param("typeIds") List<Integer> typeIds, @Param("typeIdsActive") Boolean typeIdsActive,
-			@Param("natures") List<String> natures, @Param("naturesActive") Boolean naturesActive,
+			@Param("natureIds") List<Integer> natureIds, @Param("natureIdsActive") Boolean natureIdsActive,
 			@Param("accessibleSiteIds") List<Integer> accessibleSiteIds,
 			@Param("accessibleSiteIdsActive") Boolean accessibleSiteIdsActive,
 			@Param("searchText") String searchText,

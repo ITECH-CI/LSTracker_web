@@ -333,7 +333,7 @@
 					th:classappend="${module}=='setting' or ${module}=='user' or ${module}=='org'
 						or ${module}=='lab' or ${module}=='circuit' or ${module}=='site'
 						or ${module}=='region' or ${module}=='district'
-						or ${module}=='sampletype' or ${module}=='samplestatus' or ${module}=='samplerejectiontype'
+						or ${module}=='sampletype' or ${module}=='samplenature' or ${module}=='samplestatus' or ${module}=='samplerejectiontype'
 						or ${module}=='approle' or ${module}=='convoyeur'
 						or ${module}=='oedatarepo' or ${module}=='connexions' or ${module}=='journal' or ${module}=='coherence'
 						? ' active' : ''"
@@ -357,7 +357,8 @@
 					<li><a class="dropdown-item" th:href="@{/circuit}"><i class="fas fa-route"></i> Circuits</a></li>
 					<li><hr class="dropdown-divider"/></li>
 					<li><h6 class="dropdown-header"><i class="fas fa-list-ul"></i> Référentiels</h6></li>
-					<li><a class="dropdown-item" th:href="@{/sampletype}"><i class="fas fa-vial"></i> Types d'échantillon</a></li>
+					<li><a class="dropdown-item" th:href="@{/sampletype}"><i class="fas fa-vial"></i> Nature du bilan</a></li>
+					<li><a class="dropdown-item" th:href="@{/samplenature}"><i class="fas fa-tint"></i> Nature du prélèvement</a></li>
 					<li><a class="dropdown-item" th:href="@{/samplestatus}"><i class="fas fa-tasks"></i> Statuts</a></li>
 					<li><a class="dropdown-item" th:href="@{/samplerejectiontype}"><i class="fas fa-ban"></i> Types de rejet</a></li>
 					<li><hr class="dropdown-divider"/></li>
@@ -477,7 +478,8 @@
 				<a th:href="@{/circuit}" class="nav-link"><i class="fas fa-route"></i> Circuits</a>
 
 				<div class="nav-section">Référentiels</div>
-				<a th:href="@{/sampletype}" class="nav-link"><i class="fas fa-vial"></i> Types d'échantillon</a>
+				<a th:href="@{/sampletype}" class="nav-link"><i class="fas fa-vial"></i> Nature du bilan</a>
+				<a th:href="@{/samplenature}" class="nav-link"><i class="fas fa-tint"></i> Nature du prélèvement</a>
 				<a th:href="@{/samplestatus}" class="nav-link"><i class="fas fa-tasks"></i> Statuts</a>
 				<a th:href="@{/samplerejectiontype}" class="nav-link"><i class="fas fa-ban"></i> Types de rejet</a>
 

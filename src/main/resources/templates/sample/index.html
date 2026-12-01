@@ -286,16 +286,8 @@
         font-size: 0.75rem;
         padding: 0.15rem 0.45rem;
         border-radius: 04px;
-        color: #fff;
-      }
-      .sla-green {
-        background: #16a34a;
-      }
-      .sla-orange {
-        background: #f59e0b;
-      }
-      .sla-red {
-        background: #dc2626;
+        color: #374151;
+        background: #f3f4f6;
       }
 
       /* Status pills */
@@ -824,8 +816,8 @@
                     >
                       <option
                         th:each="n : ${natureList}"
-                        th:value="${n}"
-                        th:text="${n}"
+                        th:value="${n.id}"
+                        th:text="${n.isActive} ? ${n.label} : ${n.label} + ' (désactivée)'"
                       ></option>
                     </select>
                   </div>
@@ -1338,6 +1330,8 @@
           if (labType) params.set("lab_type", labType);
           const types = $("#select_type").val() || [];
           if (types.length === 1) params.set("sample_type", types[0]);
+          const natures = $("#select_nature").val() || [];
+          if (natures.length) params.set("sample_nature", natures.join(","));
           if ($("#startDate").val()) params.set("start", $("#startDate").val());
           if ($("#endDate").val()) params.set("end", $("#endDate").val());
           const search = $("#searchText").val() || $("#quickSearch").val();
@@ -1380,14 +1374,26 @@
         return '<span class="' + cls + '">' + escapeHtml(data) + "</span>";
       }
 
+      // TAT sans coloration (les cibles de délai ne sont pas encore définies).
+      // Dossier terminé sans la date de son étape finale : « - » et l'étape
+      // manquante en infobulle.
+      const TAT_FINAL_STEP = {
+        RESULT_ON_SITE: "remise des résultats",
+        NON_CONFORM: "rejet",
+        ANALYSIS_FAILED: "fin d'analyse",
+      };
       function renderSla(data, type, row) {
-        const days = row.tat_days != null ? row.tat_days : "-";
-        const color = row.sla_color || "green";
+        if (type === "sort" || type === "type") return row.tat_days;
+        if (row.tat_days == null) {
+          const step = TAT_FINAL_STEP[row.status_code];
+          const title = step
+            ? "Date de " + step + " non renseignée"
+            : "TAT : jours depuis la collecte";
+          return '<span class="sla-badge" title="' + escapeHtml(title) + '">-</span>';
+        }
         return (
-          '<span class="sla-badge sla-' +
-          color +
-          '" title="TAT : jours depuis la collecte">' +
-          days +
+          '<span class="sla-badge" title="TAT : jours depuis la collecte">' +
+          row.tat_days +
           " j</span>"
         );
       }

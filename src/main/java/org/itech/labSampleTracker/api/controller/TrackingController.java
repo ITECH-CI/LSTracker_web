@@ -44,7 +44,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.itech.labSampleTracker.entities.AppUser;
+import org.itech.labSampleTracker.security.SampleTransitionPolicy;
 import org.itech.labSampleTracker.security.SampleWrite;
+import org.itech.labSampleTracker.security.TransitionNotAllowedException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -102,6 +105,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/collect_sample_on_site")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> collectSampleAtFacility(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.COLLECTION);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		Site requester = siteService.getOne(collectedSample.getSiteId());
 		if (ObjectUtils.isEmpty(requester)) {
@@ -138,7 +142,7 @@ public class TrackingController extends BaseController {
 			sample.setPatientIdentifier(collectedSample.getPatientIdentifier());
 			sample.setSampleIdentifier(collectedSample.getSampleIdentifier());
 			sample.setSampleRetrievingId(retrieving.getId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ON_TRANSIT.name()).getId());
+			applyStatus(sample, ESampleStatus.ON_TRANSIT.name());
 			sample.setRequesterSiteName(requester.getName());
 			sample.setDestinationLabName(destinationLab.getLabName());
 			sample.setLastupdatedAt(new Date());
@@ -169,11 +173,12 @@ public class TrackingController extends BaseController {
 	@PostMapping("/deliver_sample_at_hub")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> deliverSampleAtHub(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.DEPOSIT);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.RECEIVED_AT_HUB.name()).getId());
+			applyStatus(sample, ESampleStatus.RECEIVED_AT_HUB.name());
 			sample.setDeliverAtHubDate(new Date());
 			sample.setHubId(collectedSample.getHubId());
 			sample.setLabNumber(collectedSample.getLabNumber());
@@ -203,6 +208,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/transfer_sample")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> transferSample(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.TRANSFER);
 		try {
 			Lab destinationLab = labService.getOne(collectedSample.getDestinationLabId());
 			if (ObjectUtils.isEmpty(destinationLab)) {
@@ -225,12 +231,13 @@ public class TrackingController extends BaseController {
 	@PostMapping("/accept_sample_at_hub")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> acceptSampleAtHub(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.ACCEPTANCE);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
 			sample.setLabNumber(collectedSample.getLabNumber());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ACCEPTED_AT_HUB.name()).getId());
+			applyStatus(sample, ESampleStatus.ACCEPTED_AT_HUB.name());
 			sample.setAcceptedAtHubDate(dateFormat.parse(collectedSample.getAcceptedAtHubDate()));
 			sample.setHubId(collectedSample.getHubId());
 			sample.setLastupdatedAt(new Date());
@@ -247,10 +254,11 @@ public class TrackingController extends BaseController {
 	@PostMapping("/reject_sample")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> rejectSample(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.REJECTION);
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.NON_CONFORM.name()).getId());
+			applyStatus(sample, ESampleStatus.NON_CONFORM.name());
 			sample.setRejectionDate(new Date());
 			sample.setLastupdatedAt(new Date());
 			sample = sampleService.create(sample);
@@ -273,6 +281,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/collect_sample_at_hub")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> collectSampleAtHub(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.COLLECTION);
 		try {
 			Sample sample = new Sample();
 			SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
@@ -305,7 +314,7 @@ public class TrackingController extends BaseController {
 				sample.setPatientIdentifier(collectedSample.getPatientIdentifier());
 				sample.setSampleIdentifier(collectedSample.getSampleIdentifier());
 				sample.setSampleRetrievingId(retrieving.getId());
-				sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ON_TRANSIT.name()).getId());
+				applyStatus(sample, ESampleStatus.ON_TRANSIT.name());
 				sample.setLabNumber(collectedSample.getLabNumber());
 				sampleService.create(sample);
 				collectedSample.setSampleId(sample.getId());
@@ -335,6 +344,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/deliver_sample_at_lab")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> deliverSampleAtLab(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.DEPOSIT);
 		try {
 			// get lab
 			Lab lab = labService.getOne(collectedSample.getLabId());
@@ -351,9 +361,19 @@ public class TrackingController extends BaseController {
 			}
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(status).getId());
-			sample.setDeliverAtLabDate(new Date());
-			sample.setLabId(collectedSample.getLabId());
+			// Dépôt figé une fois l'échantillon réceptionné par le laboratoire
+			// (même règle que la synchronisation) : le serveur garde sa date et
+			// son labo de dépôt ; l'écart est journalisé, sans refus.
+			String current = sample.getSampleStatusId() == null ? null
+					: sampleStatusService.getOne(sample.getSampleStatusId()).getStatus();
+			if (SampleTransitionPolicy.receivedAtLab(current, sample.getAcceptedAtLabDate())) {
+				log.info("api/tracker dépôt figé (échantillon {}) : déjà réceptionné ({}), labo demandé {}",
+						sample.getId(), current, collectedSample.getLabId());
+			} else {
+				applyStatus(sample, status);
+				sample.setDeliverAtLabDate(new Date());
+				sample.setLabId(collectedSample.getLabId());
+			}
 			sample.setLastupdatedAt(new Date());
 			sample.setCollectionEndMileage(collectedSample.getCollectionEndMileage());
 			sample = sampleService.create(sample);
@@ -379,6 +399,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/accept_sample_at_lab")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> acceptSampleAtLab(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.ACCEPTANCE);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get lab status
@@ -396,7 +417,7 @@ public class TrackingController extends BaseController {
 			}
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(status).getId());
+			applyStatus(sample, status);
 			sample.setAcceptedAtLabDate(new Date());
 			sample.setLabNumber(collectedSample.getLabNumber());
 			sample.setLabId(collectedSample.getLabId());
@@ -414,11 +435,12 @@ public class TrackingController extends BaseController {
 	@PostMapping("/collect_result")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> collectResult(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.RESULT_COLLECTION);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.RESULT_COLLECTED.name()).getId());
+			applyStatus(sample, ESampleStatus.RESULT_COLLECTED.name());
 			sample.setResultCollectionDate(new Date());
 			sample.setLastupdatedAt(new Date());
 			sample.setResultStartMileage(collectedSample.getResultStartMileage());
@@ -446,11 +468,12 @@ public class TrackingController extends BaseController {
 	@PostMapping("/deliver_result")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> deliverResult(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.RESULT_DELIVERY);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.RESULT_ON_SITE.name()).getId());
+			applyStatus(sample, ESampleStatus.RESULT_ON_SITE.name());
 			sample.setResultEndMileage(collectedSample.getResultEndMileage());
 			sample.setResultDeliveryDate(new Date());
 			sample.setLastupdatedAt(new Date());
@@ -479,11 +502,12 @@ public class TrackingController extends BaseController {
 	@PostMapping("/analysis_done")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> analysisDone(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.ANALYSIS_DONE);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ANALYSIS_DONE.name()).getId());
+			applyStatus(sample, ESampleStatus.ANALYSIS_DONE.name());
 			sample.setAnalysisCompletedDate(dateFormat.parse(collectedSample.getAnalysisCompletedDate()));
 			sample.setAnalysisReleasedDate(dateFormat.parse(collectedSample.getAnalysisReleasedDate()));
 			sample.setResultReportedDate(new Date());
@@ -502,11 +526,12 @@ public class TrackingController extends BaseController {
 	@PostMapping("/analysis_failed")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> analysisFailed(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.ANALYSIS_FAILED);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ANALYSIS_FAILED.name()).getId());
+			applyStatus(sample, ESampleStatus.ANALYSIS_FAILED.name());
 			sample.setAnalysisCompletedDate(dateFormat.parse(collectedSample.getAnalysisCompletedDate()));
 			sample.setLastupdatedAt(new Date());
 			sample = sampleService.create(sample);
@@ -522,6 +547,7 @@ public class TrackingController extends BaseController {
 	@PostMapping(value = "delete_sample/{sampleId}", produces = "application/json")
 	@SampleWrite
 	public ResponseEntity<Boolean> deleteSample(@PathVariable Integer sampleId) {
+		requireStep(SampleTransitionPolicy.Step.COLLECTION);
 		Sample sampleToDelete = sampleService.getOne(sampleId);
 		if (ObjectUtils.isNotEmpty(sampleToDelete)) {
 			SampleStatus sampleStatus = sampleStatusService.findByStatus(ESampleStatus.ON_TRANSIT.name());
@@ -644,4 +670,37 @@ public class TrackingController extends BaseController {
 		return new ResponseEntity<Map<String, Object>>(sampleCount, HttpStatus.OK);
 	}
 
+
+	/**
+	 * Étape permise au profil du compte connecté (rôle ou type), sinon refus
+	 * explicite (403) et journalisé, cf. SampleTransitionPolicy.
+	 */
+	private void requireStep(SampleTransitionPolicy.Step step) {
+		AppUser user = accountService.findUserById(this.getCurrentUserId()).orElse(null);
+		SampleTransitionPolicy.Profile profile = SampleTransitionPolicy.profileOf(user);
+		SampleTransitionPolicy.refusal(profile, null, java.util.EnumSet.of(step)).ifPresent(message -> {
+			log.warn("api/tracker refusé (user={}, profil={}, étape={}) : {}",
+					user != null ? user.getLogin() : null, profile, step, message);
+			throw new TransitionNotAllowedException(message);
+		});
+	}
+
+	/**
+	 * Statut posé par un point d'accès, sauf s'il ramenait l'échantillon à une
+	 * étape antérieure à celle du serveur : il est alors gardé, et l'écart
+	 * journalisé (même règle que la synchronisation).
+	 */
+	private void applyStatus(Sample sample, String target) {
+		String current = null;
+		if (sample.getSampleStatusId() != null) {
+			org.itech.labSampleTracker.entities.SampleStatus st = sampleStatusService.getOne(sample.getSampleStatusId());
+			current = st != null ? st.getStatus() : null;
+		}
+		if (SampleTransitionPolicy.goesBack(current, target)) {
+			log.info("api/tracker recul ignoré (échantillon {}) : statut serveur {}, statut demandé {}",
+					sample.getId(), current, target);
+			return;
+		}
+		sample.setSampleStatusId(sampleStatusService.findByStatus(target).getId());
+	}
 }

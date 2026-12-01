@@ -17,6 +17,7 @@ import org.itech.labSampleTracker.enums.ESampleStatus;
 import org.itech.labSampleTracker.exception.ResourceNotFoundException;
 import org.springframework.security.access.AccessDeniedException;
 import org.itech.labSampleTracker.helper.ExportUtils;
+import org.itech.labSampleTracker.helper.DateEntryWindow;
 import org.itech.labSampleTracker.helper.SampleDateValidator;
 import org.itech.labSampleTracker.security.ActivityLogService;
 import org.itech.labSampleTracker.security.AdminWrite;
@@ -66,6 +67,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequestMapping("/sample")
 @Slf4j
 public class SampleController {
+
+	@Autowired
+	private DateEntryWindow dateEntryWindow;
+
+	@Autowired
+	private org.itech.labSampleTracker.service.SampleNatureService sampleNatureService;
 
 	@Autowired
 	private SampleService sampleService;
@@ -243,7 +250,9 @@ public class SampleController {
 		model.addAttribute("samples", sampleList);
 		model.addAttribute("sampleTypeList", sampleTypeList);
 		model.addAttribute("selectedSampleType", sampleType);
-		model.addAttribute("natureList", sampleService.getDistinctSampleNatures());
+		// Filtre « Nature du prélèvement » : le référentiel, désactivées comprises
+		// (des échantillons les portent encore).
+		model.addAttribute("natureList", sampleNatureService.findAllOrdered());
 		model.addAttribute("patientIdentifier", patientIdentifier);
 
 		List<Map<String, Object>> labs = UserScopeService.visible(zone, UserScopeService.ZoneList.LABS,
@@ -355,6 +364,24 @@ public class SampleController {
 			// puis on applique PAR-DESSUS les champs du DTO. Si on créait
 			// une entité vierge, Hibernate refuserait l'update avec id
 			// existant + version null (optimistic locking @Version).
+			// Contrôle des dates sur une copie, avant de toucher à l'échantillon
+			// chargé : celui-ci reste attaché à la session, et une saisie refusée
+			// appliquée dessus serait écrite en base par la requête suivante.
+			// Fenêtre de saisie : seules les dates saisies ou modifiées comptent.
+			Sample candidate = new Sample();
+			BeanUtils.copyProperties(oldSample, candidate);
+			BeanUtils.copyProperties(sampleToUpdate, candidate, "id", "version", "uuid", "createdAt",
+					"sampleRetrievingId");
+			Date collectedOn = candidate.getPickupDate() != null ? candidate.getPickupDate()
+					: (candidate.getSampleRetrieving() != null ? candidate.getSampleRetrieving().getSampleRetrieveDate()
+							: null);
+			dateEntryWindow.firstWebError(DateEntryWindow.changed(DateEntryWindow.stepDates(oldSample),
+					DateEntryWindow.stepDates(candidate)), candidate.getCollectionDate(), collectedOn)
+					.ifPresent(message -> {
+						throw new IllegalArgumentException(message);
+					});
+			SampleDateValidator.validate(candidate);
+
 			updatedSample = oldSample;
 			BeanUtils.copyProperties(sampleToUpdate, updatedSample, "id", "version", "uuid",
 					"createdAt", "sampleRetrievingId");
@@ -469,7 +496,7 @@ public class SampleController {
 		// traditional-serialize issue with DataTables columns[N][data]).
 		List<Integer> statusIds = parseIntCsv(statusCsv);
 		List<Integer> typeIds = parseIntCsv(typeCsv);
-		List<String> natures = parseStringCsv(natureCsv);
+		List<Integer> natureIds = parseIntCsv(natureCsv);
 
 		// Effective search: DataTables global search overrides search_text when present
 		String effectiveSearch = (searchValue != null && !searchValue.isBlank()) ? searchValue : searchText;
@@ -506,7 +533,7 @@ public class SampleController {
 		Page<Map<String, Object>> p = sampleService.getSampleDetailsAdvanced(pageable,
 				scope.getRegionId(), scope.getDistrictId(), scope.getSiteId(), scope.getLabId(),
 				labTypeCode(labType), startDate, endDate,
-				statusIds, typeIds, natures,
+				statusIds, typeIds, natureIds,
 				scope.getAccessibleSiteIds(),
 				effectiveSearch, onlyRejected, stuckDays,
 				sortKey, sortDir);
@@ -538,15 +565,6 @@ public class SampleController {
 		return out.isEmpty() ? null : out;
 	}
 
-	private static List<String> parseStringCsv(String csv) {
-		if (csv == null || csv.isBlank()) return null;
-		List<String> out = new java.util.ArrayList<>();
-		for (String s : csv.split(",")) {
-			String t = s.trim();
-			if (!t.isEmpty()) out.add(t);
-		}
-		return out.isEmpty() ? null : out;
-	}
 
 	/**
 	 * Sample detail + timeline of tracking events. Used by the redesigned
@@ -566,7 +584,9 @@ public class SampleController {
 		sampleData.put("uuid", sample.getUuid());
 		sampleData.put("sampleIdentifier", sample.getSampleIdentifier());
 		sampleData.put("patientIdentifier", sample.getPatientIdentifier());
-		sampleData.put("sampleNature", sample.getSampleNature());
+		org.itech.labSampleTracker.entities.SampleNature nature = sample.getSampleNatureId() == null ? null
+				: sampleNatureService.getOne(sample.getSampleNatureId());
+		sampleData.put("sampleNature", nature != null ? nature.getLabel() : sample.getSampleNature());
 		sampleData.put("labNumber", sample.getLabNumber());
 		sampleData.put("collectionDate", sample.getCollectionDate());
 		sampleData.put("pickupDate", sample.getPickupDate());
@@ -708,6 +728,7 @@ public class SampleController {
 			@RequestParam(required = false, defaultValue = "0") Integer status,
 			@RequestParam(required = false, name = "sample_type", defaultValue = "0") Integer sampleType,
 			@RequestParam(required = false, name = "lab_type") String labTypeParam,
+			@RequestParam(required = false, name = "sample_nature") String natureCsv,
 			@RequestParam(required = false, name = "patient_identifier", defaultValue = "") String patientIdentifier,
 			@RequestParam(required = false, name = "start", defaultValue = "") String startDateString,
 			@RequestParam(required = false, name = "end", defaultValue = "") String endDateString) {
@@ -774,7 +795,8 @@ public class SampleController {
 		ScopedFilter scope = userScopeService.intersectCurrent(region, district, site, lab);
 		List<Map<String, String>> sampleRecords = scope.isForceEmpty() ? java.util.List.of()
 				: sampleService.getAll(scope.getRegionId(), scope.getDistrictId(), scope.getSiteId(), scope.getLabId(),
-						labType, startDate, endDate, status, sampleType, patientIdentifier, scope.getAccessibleSiteIds());
+						labType, startDate, endDate, status, sampleType, parseIntCsv(natureCsv), patientIdentifier,
+						scope.getAccessibleSiteIds());
 
 		activityLog.recordAction(ActivityLogService.EXPORT, "Export", null,
 				"Export CSV des échantillons : " + sampleRecords.size() + " lignes, du " + startDate + " au " + endDate

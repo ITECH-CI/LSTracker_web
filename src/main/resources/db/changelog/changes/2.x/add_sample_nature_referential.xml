@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+	xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.1.xsd">
+
+	<!--
+		Référentiel des natures du prélèvement (docs/API_REFERENTIELS.md).
+
+		La nature était un texte libre (sample.sample_nature) choisi dans une
+		liste fixe du mobile. Le texte reste dans l'échantillon, tel que saisi ;
+		sample.sample_nature_id le rattache au référentiel quand le texte
+		correspond exactement à un code, sans tenir compte de la casse ni des
+		espaces. Les textes non reconnus restent dans l'échantillon et sont
+		listés par la vue sample_nature_unrecognized.
+
+		Les natures du bilan (sample_type) reçoivent un ordre d'affichage,
+		initialisé dans l'ordre actuel des identifiants.
+	-->
+	<changeSet id="010-sample-nature" author="lstracker">
+		<createTable tableName="sample_nature">
+			<column name="id" type="INT" autoIncrement="true">
+				<constraints primaryKey="true" primaryKeyName="pk_sample_nature" />
+			</column>
+			<column name="code" type="VARCHAR(50)">
+				<constraints nullable="false" unique="true" uniqueConstraintName="uk_sample_nature_code" />
+			</column>
+			<column name="label" type="VARCHAR(100)">
+				<constraints nullable="false" />
+			</column>
+			<column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+				<constraints nullable="false" />
+			</column>
+			<column name="display_order" type="INT" defaultValueNumeric="0">
+				<constraints nullable="false" />
+			</column>
+			<column name="created_at" type="TIMESTAMP" defaultValueComputed="LOCALTIMESTAMP">
+				<constraints nullable="false" />
+			</column>
+		</createTable>
+
+		<sql>
+			INSERT INTO sample_nature (code, label, display_order) VALUES
+			('DBS', 'DBS', 1),
+			('SANG TOTAL', 'Sang total', 2),
+			('PLASMA', 'Plasma', 3),
+			('PSC', 'PSC', 4),
+			('CRACHAT', 'Crachat', 5),
+			('LCR', 'LCR', 6),
+			('SELLES', 'Selles', 7),
+			('PV', 'PV', 8),
+			('AUTRE', 'Autre', 9);
+		</sql>
+
+		<addColumn tableName="sample">
+			<column name="sample_nature_id" type="INT">
+				<constraints nullable="true" foreignKeyName="fk_sample_sample_nature"
+					referencedTableName="sample_nature" referencedColumnNames="id" />
+			</column>
+		</addColumn>
+		<createIndex tableName="sample" indexName="idx_sample_nature_id">
+			<column name="sample_nature_id" />
+		</createIndex>
+
+		<sql>
+			UPDATE sample s SET sample_nature_id = n.id
+			FROM sample_nature n
+			WHERE UPPER(TRIM(s.sample_nature)) = n.code;
+		</sql>
+
+		<createView viewName="sample_nature_unrecognized">
+			SELECT TRIM(s.sample_nature) AS value, COUNT(*) AS sample_count
+			FROM sample s
+			WHERE s.sample_nature_id IS NULL
+			  AND s.sample_nature IS NOT NULL
+			  AND TRIM(s.sample_nature) &lt;&gt; ''
+			GROUP BY TRIM(s.sample_nature)
+		</createView>
+
+		<addColumn tableName="sample_type">
+			<column name="display_order" type="INT" defaultValueNumeric="0">
+				<constraints nullable="false" />
+			</column>
+		</addColumn>
+		<sql>
+			UPDATE sample_type t SET display_order = o.rang
+			FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rang FROM sample_type) o
+			WHERE o.id = t.id;
+		</sql>
+	</changeSet>
+
+</databaseChangeLog>

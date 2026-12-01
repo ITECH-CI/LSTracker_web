@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -23,6 +25,8 @@ import org.itech.labSampleTracker.entities.SampleRejection;
 import org.itech.labSampleTracker.entities.SampleRetrieving;
 import org.itech.labSampleTracker.entities.SampleStatus;
 import org.itech.labSampleTracker.entities.SampleType;
+import org.itech.labSampleTracker.helper.DateEntryWindow;
+import org.itech.labSampleTracker.security.SampleTransitionPolicy;
 import org.itech.labSampleTracker.entities.Site;
 import org.itech.labSampleTracker.enums.UserType;
 import org.itech.labSampleTracker.helper.DateUtils;
@@ -43,6 +47,15 @@ public class SampleSyncService {
 	private static final Logger log = LoggerFactory.getLogger(SampleSyncService.class);
 
 	@Autowired
+	private org.itech.labSampleTracker.helper.DateEntryWindow dateEntryWindow;
+
+	@Autowired
+	private org.itech.labSampleTracker.dao.SampleDateReviewRepository dateReviewRepo;
+
+	@Autowired
+	private org.itech.labSampleTracker.service.SampleNatureService sampleNatureService;
+
+	@Autowired
 	private SampleRepository sampleRepo;
 	@Autowired
 	private SampleTypeRepository typeRepo;
@@ -61,14 +74,17 @@ public class SampleSyncService {
 	private UserScopeRepository userScopeRepo;
 
 	@Transactional
-	public List<SamplePushResponse.MappedId> upsertFromMobile(List<SampleUpsertItem> items, AppUser user) {
+	public SamplePushResponse upsertFromMobile(List<SampleUpsertItem> items, AppUser user) {
+		final SamplePushResponse response = new SamplePushResponse();
 		if (items == null || items.isEmpty()) {
 			log.info("sync.push received empty batch");
-			return List.of();
+			return response;
 		}
 		final int total = items.size();
 		log.info("sync.push starting batch of {} item(s)", total);
-		final List<SamplePushResponse.MappedId> mapped = new ArrayList<>();
+		final List<SamplePushResponse.MappedId> mapped = response.getMapped();
+		// Étapes permises selon le profil (rôle ou type du compte).
+		final SampleTransitionPolicy.Profile profile = SampleTransitionPolicy.profileOf(user);
 		int skippedNoUuid = 0;
 		int created = 0;
 		int updated = 0;
@@ -88,6 +104,45 @@ public class SampleSyncService {
 
 			Sample s = resolveExisting(it);
 			boolean isNew = (s == null);
+
+			// Contrôle des étapes avant toute écriture : un refus ne touche ni
+			// l'échantillon ni le reste du lot.
+			final SampleTransitionPolicy.Before before = isNew ? null : before(s);
+			// Pas de recul par synchronisation : une copie qui ramène l'échantillon
+			// à une étape antérieure garde le statut et les dates ultérieures du
+			// serveur ; le reste de l'envoi est traité normalement.
+			if (before != null && SampleTransitionPolicy.goesBack(before.status(), it.getSample_status())) {
+				log.info("sync.push recul ignoré (user={}, uuid={}) : statut serveur {}, statut reçu {}",
+						user != null ? user.getLogin() : null, it.getUuid(), before.status(), it.getSample_status());
+				holdBack(it, before);
+			}
+			final SampleTransitionPolicy.Requested requested = requested(it);
+			final String refusal = SampleTransitionPolicy
+					.refusal(profile, before, SampleTransitionPolicy.stepsOf(before, requested)).orElse(null);
+			if (refusal != null) {
+				response.getRejected().add(new SamplePushResponse.Rejected(it.getUuid(),
+						SamplePushResponse.Rejected.TRANSITION_NOT_ALLOWED, refusal));
+				log.warn("sync.push refusé (user={}, profil={}, uuid={}) : {}",
+						user != null ? user.getLogin() : null, profile, it.getUuid(), refusal);
+				continue;
+			}
+			// Dates saisies ou modifiées : seules les dates impossibles sont
+			// refusées (saisie hors ligne parfois tardive).
+			final Map<String, Date> enteredDates = DateEntryWindow.changed(before == null ? null : datesOf(before),
+					datesOf(requested));
+			final Date sampledOn = requested.collection() != null ? requested.collection()
+					: (before != null ? before.collection() : null);
+			final Date collectedOn = requested.pickup() != null ? requested.pickup()
+					: (before != null && before.pickup() != null ? before.pickup()
+							: DateUtils.parseIsoDateTimeOrNull(it.getCreated_at()));
+			final String dateError = dateEntryWindow.firstSyncError(enteredDates, sampledOn, collectedOn).orElse(null);
+			if (dateError != null) {
+				response.getRejected().add(new SamplePushResponse.Rejected(it.getUuid(),
+						SamplePushResponse.Rejected.DATE_OUT_OF_WINDOW, dateError));
+				log.warn("sync.push date refusée (user={}, uuid={}) : {}",
+						user != null ? user.getLogin() : null, it.getUuid(), dateError);
+				continue;
+			}
 			if (isNew) {
 				s = new Sample();
 				s.setUuid(it.getUuid());
@@ -173,8 +228,17 @@ public class SampleSyncService {
 			// Natures / num labo
 			s.setLabNumber(nullIfBlank(it.getLab_number()));
 
-			if (it.getSample_nature() != null)
+			// Nature du prélèvement : le texte reçu est gardé tel quel et rattaché
+			// au référentiel s'il correspond à un code (casse et espaces ignorés).
+			// Un texte inconnu n'est pas refusé : il est signalé dans le journal.
+			if (it.getSample_nature() != null) {
 				s.setSampleNature(it.getSample_nature());
+				s.setSampleNatureId(sampleNatureService.resolveId(it.getSample_nature()));
+				if (s.getSampleNatureId() == null && notBlank(it.getSample_nature())) {
+					log.warn("sync.push nature du prélèvement inconnue du référentiel (user={}, uuid={}) : « {} »",
+							user != null ? user.getLogin() : null, it.getUuid(), it.getSample_nature());
+				}
+			}
 
 			s.setPickupDate(DateUtils.parseIsoDateTimeOrNull(it.getPickup_date()));
 			s.setCollectionDate(DateUtils.parseIsoDateTimeOrNull(it.getCollection_date()));
@@ -184,10 +248,12 @@ public class SampleSyncService {
 			s.setResultDeliveryDate(DateUtils.parseIsoDateTimeOrNull(it.getResult_delivered_date()));
 			s.setAnalysisCompletedDate(DateUtils.parseIsoDateTimeOrNull(it.getAnalysis_completed_date()));
 			s.setAnalysisReleasedDate(DateUtils.parseIsoDateTimeOrNull(it.getAnalysis_released_date()));
+			keepServerValues(s, before, profile, it);
 
-			// Dates incohérentes (futur, avant la collecte…) : acceptées mais
-			// journalisées, pour ne pas perdre une saisie faite hors ligne ou
-			// venant d'une ancienne version de l'app.
+			// Autres incohérences de dates (étape avant la collecte, ordre au sein
+			// d'une chaîne…) : acceptées mais journalisées, pour ne pas perdre une
+			// saisie faite hors ligne ou venant d'une ancienne version de l'app.
+			// Les dates impossibles ont été refusées plus haut.
 			try {
 				SampleDateValidator.validate(s);
 			} catch (IllegalArgumentException ex) {
@@ -197,6 +263,18 @@ public class SampleSyncService {
 
 			s.setLastupdatedAt(new Date());
 			s = sampleRepo.save(s);
+
+			// Dates antérieures à la fenêtre de saisie : acceptées, journalisées et
+			// inscrites dans la liste des dates à vérifier.
+			for (Map.Entry<String, Date> d : enteredDates.entrySet()) {
+				if (dateEntryWindow.beforeWindow(d.getKey(), d.getValue())) {
+					dateReviewRepo.recordOutsideWindow(s.getId(), d.getKey(), d.getValue(), dateEntryWindow.days(),
+							user != null ? user.getId() : null);
+					log.warn("sync.push date antérieure à la fenêtre de {} jours (user={}, uuid={}) : {} = {}",
+							dateEntryWindow.days(), user != null ? user.getLogin() : null, it.getUuid(), d.getKey(),
+							d.getValue());
+				}
+			}
 
 			SampleRejection existingRejection = rejectionService.getOneBySampleId(s.getId());
 
@@ -210,7 +288,8 @@ public class SampleSyncService {
 				existingRejection.setRejectionDate(DateUtils.parseIsoDateTimeOrNull(it.getRejection_date()));
 
 				rejectionService.update(existingRejection);
-			} else if (existingRejection != null && !hasRejectionData) {
+			} else if (existingRejection != null && !hasRejectionData && profile.canLaboratory()) {
+				// Un profil sans droit sur le rejet ne l'efface pas (copie périmée).
 				rejectionService.delete(existingRejection.getId());
 			} else if (existingRejection == null && hasRejectionData) {
 				SampleRejection newRejection = new SampleRejection();
@@ -229,9 +308,151 @@ public class SampleSyncService {
 					.build());
 			log.debug("sync.push item processed (uuid={}, id={}, isNew={})", it.getUuid(), s.getId(), isNew);
 		}
-		log.info("sync.push done : total={}, created={}, updated={}, skippedNoUuid={}, mapped={}",
-				total, created, updated, skippedNoUuid, mapped.size());
-		return mapped;
+		log.info("sync.push done : total={}, created={}, updated={}, skippedNoUuid={}, mapped={}, rejected={}",
+				total, created, updated, skippedNoUuid, mapped.size(), response.getRejected().size());
+		return response;
+	}
+
+	/** État de l'échantillon sur le serveur, avant l'application de l'envoi. */
+	private SampleTransitionPolicy.Before before(Sample s) {
+		String status = s.getSampleStatusId() == null ? null
+				: statusRepo.findById(s.getSampleStatusId()).map(SampleStatus::getStatus).orElse(null);
+		SampleRejection rejection = rejectionService.getOneBySampleId(s.getId());
+		SampleRetrieving sr = s.getSampleRetrievingId() == null ? null
+				: retrievingService.getOne(s.getSampleRetrievingId());
+		return new SampleTransitionPolicy.Before(status, s.getAcceptedAtLabDate(), s.getLabNumber(),
+				s.getAnalysisCompletedDate(), s.getAnalysisReleasedDate(),
+				rejection == null ? null : rejection.getSampleRejectionTypeId(),
+				rejection == null ? null : rejection.getComment(), rejection == null ? null : rejection.getRejectionDate(),
+				s.getCollectionDate(), s.getPickupDate(),
+				s.getRequesterSiteId() != null ? s.getRequesterSiteId()
+						: (sr != null && sr.getSiteId() != null ? sr.getSiteId().longValue() : null),
+				s.getDeliverAtLabDate(), s.getLabId() == null ? null : s.getLabId().longValue(),
+				s.getResultCollectionDate(), s.getResultDeliveryDate());
+	}
+
+	/**
+	 * Envoi qui recule : statut, dates des étapes postérieures à l'étape reçue
+	 * et rejet reprennent les valeurs du serveur.
+	 */
+	private static void holdBack(SampleUpsertItem it, SampleTransitionPolicy.Before b) {
+		int requested = SampleTransitionPolicy.rank(it.getSample_status());
+		it.setSample_status(b.status());
+		if (requested < 3) {
+			it.setDelivered_date(DateUtils.toIso(b.delivered()));
+		}
+		if (requested < 4) {
+			it.setAccepted_date(DateUtils.toIso(b.accepted()));
+			it.setLab_number(b.labNumber());
+		}
+		if (requested < 5) {
+			it.setAnalysis_completed_date(DateUtils.toIso(b.analysisCompleted()));
+			it.setAnalysis_released_date(DateUtils.toIso(b.analysisReleased()));
+			it.setRejection_type_id(b.rejectionType() == null ? null : b.rejectionType().longValue());
+			it.setRejection_comment(b.rejectionComment());
+			it.setRejection_date(DateUtils.toIso(b.rejectionDate()));
+		}
+		if (requested < 6) {
+			it.setResult_collection_date(DateUtils.toIso(b.resultCollection()));
+		}
+		if (requested < 7) {
+			it.setResult_delivered_date(DateUtils.toIso(b.resultDelivery()));
+		}
+	}
+
+	/** Dates d'étape de l'état serveur, sous les mêmes noms que {@link #datesOf(SampleTransitionPolicy.Requested)}. */
+	private static Map<String, Date> datesOf(SampleTransitionPolicy.Before b) {
+		Map<String, Date> m = new LinkedHashMap<>();
+		m.put(DateEntryWindow.SAMPLING, b.collection());
+		m.put(DateEntryWindow.COLLECTION, b.pickup());
+		m.put("dépôt au labo", b.delivered());
+		m.put("acceptation au labo", b.accepted());
+		m.put("fin d'analyse", b.analysisCompleted());
+		m.put("validation biologique", b.analysisReleased());
+		m.put("récupération des résultats", b.resultCollection());
+		m.put("remise des résultats", b.resultDelivery());
+		m.put("rejet", b.rejectionDate());
+		return m;
+	}
+
+	private static Map<String, Date> datesOf(SampleTransitionPolicy.Requested r) {
+		Map<String, Date> m = new LinkedHashMap<>();
+		m.put(DateEntryWindow.SAMPLING, r.collection());
+		m.put(DateEntryWindow.COLLECTION, r.pickup());
+		m.put("dépôt au labo", r.delivered());
+		m.put("acceptation au labo", r.accepted());
+		m.put("fin d'analyse", r.analysisCompleted());
+		m.put("validation biologique", r.analysisReleased());
+		m.put("récupération des résultats", r.resultCollection());
+		m.put("remise des résultats", r.resultDelivery());
+		m.put("rejet", r.rejectionDate());
+		return m;
+	}
+
+	private static SampleTransitionPolicy.Requested requested(SampleUpsertItem it) {
+		return new SampleTransitionPolicy.Requested(nullIfBlank(it.getSample_status()),
+				DateUtils.parseIsoDateTimeOrNull(it.getAccepted_date()), it.getLab_number(),
+				DateUtils.parseIsoDateTimeOrNull(it.getAnalysis_completed_date()),
+				DateUtils.parseIsoDateTimeOrNull(it.getAnalysis_released_date()),
+				it.getRejection_type_id() == null ? null : it.getRejection_type_id().intValue(),
+				it.getRejection_comment(), DateUtils.parseIsoDateTimeOrNull(it.getRejection_date()),
+				DateUtils.parseIsoDateTimeOrNull(it.getCollection_date()),
+				DateUtils.parseIsoDateTimeOrNull(it.getPickup_date()), it.getFrom_site_id(),
+				DateUtils.parseIsoDateTimeOrNull(it.getDelivered_date()), it.getDelivered_lab_id(),
+				DateUtils.parseIsoDateTimeOrNull(it.getResult_collection_date()),
+				DateUtils.parseIsoDateTimeOrNull(it.getResult_delivered_date()));
+	}
+
+	/**
+	 * Champ envoyé vide par un profil sans droit sur l'étape qui l'a renseigné :
+	 * la valeur du serveur est conservée (copie périmée sur le téléphone).
+	 */
+	private void keepServerValues(Sample s, SampleTransitionPolicy.Before before, SampleTransitionPolicy.Profile profile,
+			SampleUpsertItem it) {
+		if (before == null) {
+			return;
+		}
+		boolean kept = false;
+		if (SampleTransitionPolicy.keepsServerValue(profile, true, s.getAcceptedAtLabDate(), before.accepted())) {
+			s.setAcceptedAtLabDate(before.accepted());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, true, s.getLabNumber(), before.labNumber())) {
+			s.setLabNumber(before.labNumber());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, true, s.getAnalysisCompletedDate(),
+				before.analysisCompleted())) {
+			s.setAnalysisCompletedDate(before.analysisCompleted());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, true, s.getAnalysisReleasedDate(),
+				before.analysisReleased())) {
+			s.setAnalysisReleasedDate(before.analysisReleased());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, false, s.getDeliverAtLabDate(), before.delivered())) {
+			s.setDeliverAtLabDate(before.delivered());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, false, s.getResultCollectionDate(),
+				before.resultCollection())) {
+			s.setResultCollectionDate(before.resultCollection());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, false, s.getResultDeliveryDate(),
+				before.resultDelivery())) {
+			s.setResultDeliveryDate(before.resultDelivery());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, false, s.getCollectionDate(), before.collection())) {
+			s.setCollectionDate(before.collection());
+			kept = true;
+		}
+		if (kept) {
+			log.info("sync.push valeurs du serveur conservées (profil={}, uuid={}) : champs vides d'une étape non permise",
+					profile, it.getUuid());
+		}
 	}
 
 	@Transactional(readOnly = true)
@@ -334,34 +555,32 @@ public class SampleSyncService {
 					: null;
 		}
 
-		s.getRequesterSiteId();
-
-		String fromSiteName = s.getRequesterSiteName();
-		String fromSiteCode = s.getRequesterSiteCode();
-		Long fromSiteId = s.getRequesterSiteId();
-
 		SampleRetrieving sampleRetrieving = null;
-
 		if (ObjectUtils.isNotEmpty(s.getSampleRetrievingId())) {
 			sampleRetrieving = retrievingService.getOne(s.getSampleRetrievingId());
 		}
 
-		if (ObjectUtils.isNotEmpty(sampleRetrieving)) {
-			Site requesterSite = sampleRetrieving.getSite();
-			if (ObjectUtils.isNotEmpty(requesterSite)) {
-				if (ObjectUtils.isNotEmpty(fromSiteName)) {
-					fromSiteName = requesterSite.getName();
-				}
-				if (ObjectUtils.isNotEmpty(fromSiteCode)) {
-					fromSiteCode = requesterSite.getDhisCode();
-				}
-				if (ObjectUtils.isNotEmpty(fromSiteId)) {
-					fromSiteId = requesterSite.getId().longValue();
-				}
-			}
+		// Site de l'échantillon, même règle que le tableau de bord : le site de
+		// la collecte l'emporte dès qu'il existe (nom, code et identifiant),
+		// sinon le site demandeur.
+		Site collectionSite = sampleRetrieving != null ? sampleRetrieving.getSite() : null;
+		String fromSiteName;
+		String fromSiteCode;
+		Long fromSiteId;
+		if (collectionSite != null) {
+			fromSiteName = collectionSite.getName();
+			fromSiteCode = collectionSite.getDhisCode();
+			fromSiteId = collectionSite.getId() != null ? collectionSite.getId().longValue() : null;
+		} else {
+			fromSiteName = s.getRequesterSiteName();
+			fromSiteCode = s.getRequesterSiteCode();
+			fromSiteId = s.getRequesterSiteId();
 		}
-		String pickupDate = DateUtils.toIso(
-				ObjectUtils.isEmpty(s.getPickupDate()) ? s.getPickupDate() : sampleRetrieving.getSampleRetrieveDate());
+
+		// Date d'enlèvement : celle de l'échantillon, sinon celle de la collecte.
+		Date pickup = s.getPickupDate() != null ? s.getPickupDate()
+				: (sampleRetrieving != null ? sampleRetrieving.getSampleRetrieveDate() : null);
+		String pickupDate = DateUtils.toIso(pickup);
 
 		return SampleDto.builder().external_id(String.valueOf(s.getId())).uuid(uuid)
 				.sample_conveyor(s.getSampleConveyorId()).referring_sample_id(s.getSampleReferringId())
