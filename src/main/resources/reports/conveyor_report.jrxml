@@ -2485,7 +2485,7 @@
 		</band>
 	</detail>
 	<pageFooter>
-		<band height="18">
+		<band height="30">
 			<textField>
 				<reportElement x="517" y="0" width="265" height="18" uuid="9799f186-b0b6-4bc6-9d86-b2419300be78"/>
 				<textElement textAlignment="Right">
@@ -2506,6 +2506,13 @@
 					<font size="8" isItalic="true"/>
 				</textElement>
 				<text><![CDATA[LSTracker - ]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="4" y="18" width="778" height="12" uuid="3ead4363-8ac7-4d94-a3a0-96d284560787"/>
+				<textElement>
+					<font size="7" isItalic="true"/>
+				</textElement>
+				<text><![CDATA[Délais calculés hors échantillons dont une date d'étape précède le 1er janvier 2024.]]></text>
 			</staticText>
 		</band>
 	</pageFooter>

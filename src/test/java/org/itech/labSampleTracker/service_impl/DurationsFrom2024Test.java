@@ -180,6 +180,18 @@ class DurationsFrom2024Test {
 	}
 
 	@Test
+	void lesRapportsPdfLeSignalentEnPiedDePage() throws Exception {
+		for (String report : List.of("conveyor_report.jasper", "lab_report.jasper", "district_report.jasper",
+				"region_report.jasper")) {
+			String xml = net.sf.jasperreports.engine.JasperExportManager
+					.exportReportToXml(new ReportServiceImpl().fill(new org.itech.labSampleTracker.dto.ReportItem(), report))
+					.replace('\u00a0', ' ');
+			assertTrue(xml.contains("Délais calculés hors échantillons dont une date d'étape précède le 1er janvier 2024."),
+					report);
+		}
+	}
+
+	@Test
 	void controleDeCoherenceAuVert() {
 		List<ConsistencyCheckService.Check> all = checks.indicators(period());
 		assertTrue(all.stream().allMatch(ConsistencyCheckService.Check::ok), all.toString());
