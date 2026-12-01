@@ -35,6 +35,8 @@ class SampleTransitionPolicyTest {
 		assertEquals(Profile.ADMIN, SampleTransitionPolicy.profileOf(user("ADMIN", "AUTRE")));
 		assertEquals(Profile.ADMIN, SampleTransitionPolicy.profileOf(user("SUPER_ADMIN", null)));
 		assertEquals(Profile.CONSULTATION, SampleTransitionPolicy.profileOf(user("USER", "AUTRE")));
+		assertEquals(Profile.CONSULTATION, SampleTransitionPolicy.profileOf(user("USER", null)));
+		assertEquals(Profile.CONSULTATION, SampleTransitionPolicy.profileOf(user("USER", "")));
 		assertEquals(Profile.CONSULTATION, SampleTransitionPolicy.profileOf(user("SUPERVISEUR_REGION", "ADMIN")));
 		assertEquals(Profile.CONSULTATION, SampleTransitionPolicy.profileOf(user("MANAGER", "CONVOYEUR")));
 		assertEquals(Profile.CONSULTATION, SampleTransitionPolicy.profileOf(null));
@@ -46,7 +48,7 @@ class SampleTransitionPolicyTest {
 			assertTrue(allowed(Profile.ADMIN, step), "admin " + step);
 			assertTrue(allowed(Profile.CONVEYOR_AND_LABORATORY, step), "convoyeur et labo " + step);
 			assertEquals(!step.isLaboratory(), allowed(Profile.CONVEYOR, step), "convoyeur " + step);
-			assertEquals(!step.isLaboratory(), allowed(Profile.CONSULTATION, step), "consultation " + step);
+			assertFalse(allowed(Profile.CONSULTATION, step), "consultation " + step);
 			assertEquals(step.isLaboratory(), allowed(Profile.LABORATORY, step), "labo " + step);
 		}
 		assertEquals(Set.of(Step.ACCEPTANCE, Step.REJECTION, Step.ANALYSIS_DONE, Step.ANALYSIS_FAILED, Step.RESULT_READY),
@@ -130,4 +132,6 @@ class SampleTransitionPolicyTest {
 				.orElseThrow();
 		assertEquals("Étape réservée au convoyeur (remise des résultats) : refusée pour un compte de laboratoire.", l);
 	}
+
+
 }

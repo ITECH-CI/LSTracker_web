@@ -68,11 +68,16 @@ class TransitionControlIntegrationTest {
 
 	private static final ObjectMapper JSON = new ObjectMapper();
 
-	/** Comptes de test : login, rôle, type. */
+	/**
+	 * Comptes de test : login, rôle, type. Les comptes au rôle USER tiennent
+	 * leur profil du type (convoyeurs et biologistes non encore repris).
+	 */
 	private static final Map<String, String[]> ACCOUNTS = Map.of(
 			"convoyeur", new String[] { "USER", "CONVOYEUR" },
 			"labo", new String[] { "BIOLOGISTE", "BIOLOGISTE" },
+			"userlabo", new String[] { "USER", "BIOLOGISTE" },
 			"consultation", new String[] { "USER", "AUTRE" },
+			"sanstype", new String[] { "USER", null },
 			"administrateur", new String[] { "ADMIN", "AUTRE" });
 
 	@Autowired
@@ -103,8 +108,9 @@ class TransitionControlIntegrationTest {
 			jdbc.update("INSERT INTO app_user (login, password, phone_contact, password_reset, is_active, is_locked, "
 					+ "last_name, first_name, created_at, role, user_level, user_type) VALUES (:l, :p, :ph, false, true, "
 					+ "false, 'T', 'T', now(), :r, 'CENTRAL', :t)",
-					Map.of("l", a.getKey(), "p", encoder.encode("x"), "ph", String.format("06%08d", phone++), "r",
-							a.getValue()[0], "t", a.getValue()[1]));
+					new org.springframework.jdbc.core.namedparam.MapSqlParameterSource().addValue("l", a.getKey())
+							.addValue("p", encoder.encode("x")).addValue("ph", String.format("06%08d", phone++))
+							.addValue("r", a.getValue()[0]).addValue("t", a.getValue()[1]));
 		}
 		ready = true;
 	}
@@ -205,8 +211,10 @@ class TransitionControlIntegrationTest {
 		List<Arguments> out = new ArrayList<>();
 		for (Transition t : Transition.values()) {
 			out.add(Arguments.of("convoyeur", t, !t.laboratory));
-			out.add(Arguments.of("consultation", t, !t.laboratory));
 			out.add(Arguments.of("labo", t, t.laboratory));
+			out.add(Arguments.of("userlabo", t, t.laboratory));
+			out.add(Arguments.of("consultation", t, false));
+			out.add(Arguments.of("sanstype", t, false));
 			out.add(Arguments.of("administrateur", t, true));
 		}
 		return out.stream();
@@ -323,8 +331,10 @@ class TransitionControlIntegrationTest {
 		List<Arguments> out = new ArrayList<>();
 		endpoints.forEach((endpoint, laboratory) -> {
 			out.add(Arguments.of("convoyeur", endpoint, !laboratory));
-			out.add(Arguments.of("consultation", endpoint, !laboratory));
 			out.add(Arguments.of("labo", endpoint, laboratory));
+			out.add(Arguments.of("userlabo", endpoint, laboratory));
+			out.add(Arguments.of("consultation", endpoint, false));
+			out.add(Arguments.of("sanstype", endpoint, false));
 			out.add(Arguments.of("administrateur", endpoint, true));
 		});
 		return out.stream();
@@ -343,4 +353,6 @@ class TransitionControlIntegrationTest {
 			assertTrue(r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8).contains("Étape réservée"), r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
 		}
 	}
+
+
 }

@@ -21,6 +21,8 @@ import org.itech.labSampleTracker.enums.UserType;
  * consultation ;</li>
  * <li>étapes de convoyeur (collecte, dépôt, récupération et remise des
  * résultats) : refusées à un profil de laboratoire pur ;</li>
+ * <li>compte de consultation (rôle de consultation, ou rôle USER sans type
+ * convoyeur ni biologiste) : aucune étape ;</li>
  * <li>le dépôt ne se modifie plus une fois l'échantillon réceptionné par le
  * laboratoire (sauf administrateur).</li>
  * </ul>
@@ -40,7 +42,8 @@ public final class SampleTransitionPolicy {
 			return switch (this) {
 			case ADMIN, CONVEYOR_AND_LABORATORY -> true;
 			case LABORATORY -> step.laboratory;
-			case CONVEYOR, CONSULTATION -> !step.laboratory;
+			case CONVEYOR -> !step.laboratory;
+			case CONSULTATION -> false;
 			};
 		}
 
@@ -49,7 +52,7 @@ public final class SampleTransitionPolicy {
 		}
 
 		public boolean canConveyor() {
-			return this != LABORATORY;
+			return this == ADMIN || this == CONVEYOR || this == CONVEYOR_AND_LABORATORY;
 		}
 
 		String label() {
