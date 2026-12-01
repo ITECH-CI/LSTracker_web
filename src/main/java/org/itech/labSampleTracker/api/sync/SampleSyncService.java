@@ -43,6 +43,9 @@ public class SampleSyncService {
 	private static final Logger log = LoggerFactory.getLogger(SampleSyncService.class);
 
 	@Autowired
+	private org.itech.labSampleTracker.service.SampleNatureService sampleNatureService;
+
+	@Autowired
 	private SampleRepository sampleRepo;
 	@Autowired
 	private SampleTypeRepository typeRepo;
@@ -173,8 +176,17 @@ public class SampleSyncService {
 			// Natures / num labo
 			s.setLabNumber(nullIfBlank(it.getLab_number()));
 
-			if (it.getSample_nature() != null)
+			// Nature du prélèvement : le texte reçu est gardé tel quel et rattaché
+			// au référentiel s'il correspond à un code (casse et espaces ignorés).
+			// Un texte inconnu n'est pas refusé : il est signalé dans le journal.
+			if (it.getSample_nature() != null) {
 				s.setSampleNature(it.getSample_nature());
+				s.setSampleNatureId(sampleNatureService.resolveId(it.getSample_nature()));
+				if (s.getSampleNatureId() == null && notBlank(it.getSample_nature())) {
+					log.warn("sync.push nature du prélèvement inconnue du référentiel (user={}, uuid={}) : « {} »",
+							user != null ? user.getLogin() : null, it.getUuid(), it.getSample_nature());
+				}
+			}
 
 			s.setPickupDate(DateUtils.parseIsoDateTimeOrNull(it.getPickup_date()));
 			s.setCollectionDate(DateUtils.parseIsoDateTimeOrNull(it.getCollection_date()));
