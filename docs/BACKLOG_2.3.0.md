@@ -1,6 +1,6 @@
 # Backlog 2.3.0 : points relevés sur la version 2.2.3
 
-Ces points n'ont pas été traités en 2.2.4. Ils complètent le périmètre de la version 2.3.0 (cibles paramétrables, indicateurs du cadre de performance de la DAP, rapports selon les modèles de la DAP, transfert d'échantillons), où les points 1 à 7 forment les points 5.1 à 5.7 de `docs/PLAN_2.3.0.md` ; les points 8 à 10 viennent des données de production. Pour chacun : le constat dans la 2.2.3, ce qui est attendu, et ce qui reste à trancher.
+Ces points n'ont pas été traités en 2.2.4. Ils complètent le périmètre de la version 2.3.0 (cibles paramétrables, indicateurs du cadre de performance de la DAP, rapports selon les modèles de la DAP, transfert d'échantillons), où les points 1 à 7 forment les points 5.1 à 5.7 de `docs/PLAN_2.3.0.md` ; les points 8 à 10 viennent des données de production, le point 11 des tests. Pour chacun : le constat dans la 2.2.3, ce qui est attendu, et ce qui reste à trancher.
 
 ## 1. Fiche échantillon en lecture seule pour les profils de consultation
 
@@ -67,3 +67,9 @@ Dans les deux cas, choisir un laboratoire ne doit pas élargir le périmètre : 
 **Constat.** 17 222 échantillons ne sont ni acceptés ni rejetés au laboratoire, dont 55 % de ceux de 2026.
 
 **À analyser.** Répartir ces échantillons par laboratoire avec la DAP, pour distinguer un défaut de saisie de l'acceptation dans LSTracker d'un échantillon réellement non reçu, et décider du traitement de l'existant.
+
+## 11. Test de démarrage dépendant de la base locale
+
+**Constat.** contextLoads dépend de la base locale ; à passer sur Testcontainers.
+
+**Attendu.** `LabSampleTrackerApplicationTests.contextLoads` démarre sur un conteneur PostgreSQL comme les autres tests d'intégration, et n'est plus exclu de la CI ni de `./mvnw verify`.
