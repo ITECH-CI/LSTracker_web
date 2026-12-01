@@ -6,6 +6,7 @@ package org.itech.labSampleTracker.entities;
 import java.io.Serializable;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
@@ -53,7 +55,11 @@ public class Sample implements Serializable {
 	@Column(name = "version", nullable = false)
 	private Long version;
 
-	@Column(name = "uuid", nullable = true)
+	/**
+	 * Identifiant stable de l'échantillon, partagé avec le mobile. Attribué à
+	 * la création s'il manque ({@link #ensureUuid()}), jamais modifié ensuite.
+	 */
+	@Column(name = "uuid", nullable = false, updatable = false)
 	private String uuid;
 
 	@Column(name = "sample_type_id", nullable = false)
@@ -204,4 +210,15 @@ public class Sample implements Serializable {
 	@ManyToOne
 	@JoinColumn(name = "sample_type_id", referencedColumnName = "id", insertable = false, updatable = false)
 	private SampleType sampleType;
+
+	/**
+	 * Un échantillon créé sans uuid (saisie web, ancienne API) en reçoit un, une
+	 * fois pour toutes : le mobile le suit par cet identifiant.
+	 */
+	@PrePersist
+	void ensureUuid() {
+		if (uuid == null || uuid.isBlank()) {
+			uuid = UUID.randomUUID().toString();
+		}
+	}
 }

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+	xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.1.xsd">
+
+	<!--
+		Chaque échantillon a un uuid stable : le mobile suit ses échantillons,
+		leurs refus et leurs conflits de synchronisation par uuid. Un
+		échantillon sans uuid en recevait un nouveau, aléatoire, à chaque pull.
+
+		1. Les échantillons sans uuid (nul ou vide) en reçoivent un, une fois
+		   pour toutes. gen_random_uuid() est natif à partir de PostgreSQL 13,
+		   sinon fourni par l'extension pgcrypto ; sans l'un ou l'autre, la
+		   mise à jour s'arrête avant toute modification.
+		2. La colonne devient obligatoire, avec gen_random_uuid() pour valeur
+		   par défaut : un échantillon inséré sans uuid en reçoit un.
+		   L'application en attribue aussi un à la création (Sample.ensureUuid).
+		3. L'uuid devient unique, si aucun doublon n'existe. Sinon rien n'est
+		   forcé : la vue sample_uuid_duplicate liste les doublons, et l'index
+		   unique est retenté à chaque démarrage, jusqu'à leur traitement.
+	-->
+	<changeSet id="012-sample-uuid-fill" author="lstracker">
+		<preConditions onFail="HALT"
+			onFailMessage="gen_random_uuid() indisponible : PostgreSQL 13 ou plus, ou l'extension pgcrypto, est requis pour attribuer un uuid aux échantillons.">
+			<sqlCheck expectedResult="1">
+				SELECT CASE WHEN current_setting('server_version_num')::int &gt;= 130000
+					OR EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pgcrypto')
+				THEN 1 ELSE 0 END
+			</sqlCheck>
+		</preConditions>
+		<sql dbms="postgresql">
+			UPDATE sample_tracker.sample
+			SET uuid = gen_random_uuid()::text
+			WHERE uuid IS NULL OR TRIM(uuid) = '';
+		</sql>
+		<createView viewName="sample_uuid_duplicate">
+			SELECT s.uuid, COUNT(*) AS sample_count,
+				STRING_AGG(s.id::text, ', ' ORDER BY s.id) AS sample_ids
+			FROM sample s
+			GROUP BY s.uuid
+			HAVING COUNT(*) &gt; 1
+		</createView>
+		<rollback>
+			<dropView viewName="sample_uuid_duplicate" />
+		</rollback>
+	</changeSet>
+
+	<changeSet id="012-sample-uuid-not-null" author="lstracker">
+		<preConditions onFail="MARK_RAN" onFailMessage="sample.uuid déjà obligatoire">
+			<sqlCheck expectedResult="1">
+				SELECT COUNT(*) FROM information_schema.columns
+				WHERE table_schema = 'sample_tracker' AND table_name = 'sample'
+				  AND column_name = 'uuid' AND is_nullable = 'YES'
+			</sqlCheck>
+		</preConditions>
+		<addNotNullConstraint schemaName="sample_tracker" tableName="sample"
+			columnName="uuid" columnDataType="VARCHAR(255)" />
+	</changeSet>
+
+	<changeSet id="012-sample-uuid-default" author="lstracker">
+		<sql dbms="postgresql">
+			ALTER TABLE sample_tracker.sample ALTER COLUMN uuid SET DEFAULT gen_random_uuid()::text;
+		</sql>
+		<rollback>
+			<sql dbms="postgresql">
+				ALTER TABLE sample_tracker.sample ALTER COLUMN uuid DROP DEFAULT;
+			</sql>
+		</rollback>
+	</changeSet>
+
+	<changeSet id="012-sample-uuid-unique" author="lstracker">
+		<preConditions onFail="CONTINUE"
+			onFailMessage="Doublons d'uuid dans sample : index unique non créé. La vue sample_tracker.sample_uuid_duplicate les liste ; l'index sera créé au démarrage qui suivra leur traitement.">
+			<sqlCheck expectedResult="0">
+				SELECT COUNT(*) FROM sample_tracker.sample_uuid_duplicate
+			</sqlCheck>
+		</preConditions>
+		<sql dbms="postgresql">
+			CREATE UNIQUE INDEX IF NOT EXISTS uk_sample_uuid ON sample_tracker.sample (uuid);
+		</sql>
+		<rollback>
+			<sql dbms="postgresql">DROP INDEX IF EXISTS sample_tracker.uk_sample_uuid;</sql>
+		</rollback>
+	</changeSet>
+</databaseChangeLog>
