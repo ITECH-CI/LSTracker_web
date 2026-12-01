@@ -96,6 +96,14 @@ public class ConsistencyCheckService {
 		out.add(new Check("Résultats rendus aux sites", delivered, "Rapport PDF (résultats remis)",
 				sum(reports.resultDeliveredByType(f, null), "cnt")));
 
+		// Kilométrage : distance totale du tableau de bord contre la somme des
+		// mois du rapport PDF (convoyeur, district), mêmes filtres.
+		Map<String, Object> coverage = dashboard.coverage(f);
+		List<Map<String, Object>> mileage = reports.mileageByMonth(f, null);
+		out.add(new Check("Distance parcourue (km)", num(coverage.get("total_distance_km")),
+				"Rapport PDF (kilométrage par mois, somme)", sum(mileage, "km")));
+		out.add(new Check("Trajets exploitables", num(coverage.get("trips")),
+				"Rapport PDF (kilométrage par mois, somme)", sum(mileage, "trips")));
 		out.add(new Check("Échantillons non conformes", num(ref.get("non_conform")), "Rapport PDF (rejetés)",
 				sum(reports.rejectedByType(f, null), "cnt")));
 		out.add(new Check("Échecs d'analyse", num(ref.get("failed")), "Rapport PDF (échecs)",

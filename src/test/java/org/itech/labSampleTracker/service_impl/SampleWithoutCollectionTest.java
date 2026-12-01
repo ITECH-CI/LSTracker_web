@@ -3,8 +3,6 @@ package org.itech.labSampleTracker.service_impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -20,16 +18,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import liquibase.Liquibase;
-import liquibase.database.Database;
-import liquibase.database.DatabaseFactory;
-import liquibase.database.jvm.JdbcConnection;
-import liquibase.resource.ClassLoaderResourceAccessor;
 
 /**
  * Un échantillon sans collecte (sample_retrieving_id NULL) reste compté
@@ -60,16 +52,7 @@ class SampleWithoutCollectionTest {
 
 	@BeforeAll
 	static void schemaAndData() throws Exception {
-		try (Connection c = DriverManager.getConnection(PG.getJdbcUrl(), PG.getUsername(), PG.getPassword())) {
-			c.createStatement().execute("CREATE SCHEMA sample_tracker");
-		}
-		String url = PG.getJdbcUrl() + "&currentSchema=sample_tracker";
-		try (Connection c = DriverManager.getConnection(url, PG.getUsername(), PG.getPassword())) {
-			Database db = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(c));
-			db.setDefaultSchemaName("sample_tracker");
-			new Liquibase("db/changelog/master.xml", new ClassLoaderResourceAccessor(), db).update("");
-		}
-		jdbc = new NamedParameterJdbcTemplate(new DriverManagerDataSource(url, PG.getUsername(), PG.getPassword()));
+		jdbc = org.itech.labSampleTracker.testsupport.PostgresSchema.create(PG);
 		dashboard = new DashboardAdvancedRepository(jdbc);
 		series = new DashboardServiceImpl(new DashboardNativeRepository(jdbc));
 		checks = new ConsistencyCheckService(dashboard, series, new ReportJdbcRepository(jdbc));
@@ -206,7 +189,7 @@ class SampleWithoutCollectionTest {
 		for (DashboardFilter f : List.of(filter(null, null), filter(regionA, null), filter(regionB, null),
 				filter(null, List.of(siteA)))) {
 			List<ConsistencyCheckService.Check> all = checks.indicators(f);
-			assertEquals(15, all.size());
+			assertEquals(17, all.size());
 			List<ConsistencyCheckService.Check> failed = all.stream().filter(c -> !c.ok()).toList();
 			assertTrue(failed.isEmpty(), f + " : " + failed);
 			assertTrue(checks.hierarchy(f).isEmpty(), f + " : " + checks.hierarchy(f));

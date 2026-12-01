@@ -9,6 +9,7 @@ import java.util.Map;
 import org.apache.commons.lang3.ObjectUtils;
 import org.itech.labSampleTracker.dao.ReportJdbcRepository;
 import org.itech.labSampleTracker.dto.DashboardFilter;
+import org.itech.labSampleTracker.dto.MonthlyMileage;
 import org.itech.labSampleTracker.dto.ReportItem;
 import org.itech.labSampleTracker.entities.AppUser;
 import org.itech.labSampleTracker.entities.AppUserHasCircuit;
@@ -165,6 +166,14 @@ public class ReportItemServiceImpl implements ReportItemService {
 			String type = String.valueOf(row.get("type_code"));
 			int days = (int) Math.ceil(toDouble(row.get("median_days")));
 			setTat(it, type, days);
+		}
+
+		// 8) Kilométrage par mois
+		for (Map<String, Object> row : jdbcRepository.mileageByMonth(filter, riderId)) {
+			java.sql.Date month = (java.sql.Date) row.get("month");
+			MonthlyMileage m = new MonthlyMileage(month != null ? month.toLocalDate() : null,
+					toLong(row.get("km")), toLong(row.get("trips")));
+			it.addMileage(m);
 		}
 
 		return it;
@@ -336,5 +345,9 @@ public class ReportItemServiceImpl implements ReportItemService {
 		case "IVSA" -> it.setIVSATAT(days);
 		default -> it.setAUTRETAT(days);
 		}
+	}
+
+	private static long toLong(Object v) {
+		return v instanceof Number n ? n.longValue() : 0L;
 	}
 }

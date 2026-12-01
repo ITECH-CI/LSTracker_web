@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.itech.labSampleTracker.dto.MonthlyMileage;
 import org.itech.labSampleTracker.dto.ReportItem;
 import org.itech.labSampleTracker.helper.Utils;
 import org.itech.labSampleTracker.service.ReportService;
@@ -32,26 +33,33 @@ public class ReportServiceImpl implements ReportService {
 
 	@Override
 	public byte[] getReportData(ReportItem reportsItems, String reportName) {
-		JasperReport jasperReport;
-		
 		try {
-			jasperReport = (JasperReport) JRLoader
-					.loadObject(ResourceUtils.getURL("classpath:reports/" + reportName).openStream());
-			Map<String, Object> parameters = new HashMap<String, Object>();
-
-			parameters.putAll(Utils.objectToMap(reportsItems));
-			String reportDir = getClass().getResource("/reports/").toString();
-			parameters.put("REPORT_DIR", reportDir);
-
-			JasperPrint jasperPrint = JasperFillManager.fillReport(jasperReport, parameters, new JREmptyDataSource());
-			byte[] reportContent = JasperExportManager.exportReportToPdf(jasperPrint);
-			return reportContent;
-
+			return JasperExportManager.exportReportToPdf(fill(reportsItems, reportName));
 		} catch (JRException | IOException ex) {
-			ex.printStackTrace();
 			log.error("error building report. ", ex);
 			return null;
 		}
 	}
+
+	/** Rapport rempli : paramètres tirés de {@code ReportItem}, kilométrage par mois compris. */
+	public JasperPrint fill(ReportItem reportsItems, String reportName) throws JRException, IOException {
+		JasperReport jasperReport = (JasperReport) JRLoader
+				.loadObject(ResourceUtils.getURL("classpath:reports/" + reportName).openStream());
+		Map<String, Object> parameters = new HashMap<String, Object>();
+		parameters.putAll(Utils.objectToMap(reportsItems));
+		parameters.put("REPORT_DIR", getClass().getResource("/reports/").toString());
+		// Tableau « Kilométrage parcouru par mois » : lignes (objectToMap ne
+		// transmet que des textes) et totaux, au format français.
+		parameters.put("MILEAGE_BY_MONTH", new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource(
+				reportsItems.getMileageByMonth()));
+		parameters.put("MILEAGE_TOTAL_KM", MonthlyMileage.format(nz(reportsItems.getMileageTotalKm())));
+		parameters.put("MILEAGE_TOTAL_TRIPS", MonthlyMileage.format(nz(reportsItems.getMileageTotalTrips())));
+		return JasperFillManager.fillReport(jasperReport, parameters, new JREmptyDataSource());
+	}
+
+	private static long nz(Long v) {
+		return v == null ? 0L : v;
+	}
+
 
 }

@@ -15,6 +15,18 @@ public class ReportItem {
 	private String conveyorName = null;
 	private String labName = null;
 	private String focalPointName = null;
+
+	// Kilométrage par mois de la période (rapports convoyeur et district).
+	private java.util.List<MonthlyMileage> mileageByMonth = new java.util.ArrayList<>();
+	private Long mileageTotalKm = 0L;
+	private Long mileageTotalTrips = 0L;
+
+	/** Ajoute un mois au kilométrage et met les totaux à jour. */
+	public void addMileage(MonthlyMileage m) {
+		mileageByMonth.add(m);
+		mileageTotalKm = (mileageTotalKm == null ? 0L : mileageTotalKm) + m.getKm();
+		mileageTotalTrips = (mileageTotalTrips == null ? 0L : mileageTotalTrips) + m.getTrips();
+	}
 	
 
 	// collected
