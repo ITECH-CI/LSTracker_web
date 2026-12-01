@@ -179,9 +179,9 @@ minimale imposée à la synchronisation, et suivi des versions par compte.
 
 ### 12. Dates aberrantes
 
-Dates aberrantes : environ 394 échantillons ont une année hors plage (avant
-2024 ou dans le futur). Ils sont exclus des durées depuis la 2.2.4. Leur
-correction dans la base reste à décider.
+Dates aberrantes : environ 394 échantillons en production ont une année hors
+plage. Leur correction est prévue à la migration (voir point 7). D'ici là, et
+pour tout nouveau cas, ils sont exclus des durées depuis la 2.2.4.
 
 ---
 
