@@ -1231,6 +1231,8 @@ public class SampleServiceImpl implements SampleService {
 				query.setParameter("sampleType", sampleType);
 			if (natureFiltered)
 				query.setParameter("natureIds", natureIds);
+			if (ObjectUtils.isNotEmpty(patientIdentifier))
+				query.setParameter("patientIdentifier", patientIdentifier);
 			if (labType != null)
 				query.setParameter("labType", labType);
 			query.setParameter("startDate", startDate);

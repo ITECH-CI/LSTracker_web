@@ -236,6 +236,18 @@ class SampleNatureIntegrationTest {
 	}
 
 	@Test
+	void lExportFiltreSurLIdentifiantPatient() throws Exception {
+		push("P-EXPORT-CHERCHE", "DBS");
+		push("P-EXPORT-AUTRE", "DBS");
+		DateTimeFormatter f = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+		String csv = mvc.perform(get("/sample/csv").with(as("admin")).param("patient_identifier", "EXPORT-CHERCHE")
+				.param("start", LocalDate.now().minusDays(2).format(f)).param("end", LocalDate.now().format(f)))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertTrue(csv.contains("P-EXPORT-CHERCHE"), csv);
+		assertFalse(csv.contains("P-EXPORT-AUTRE"));
+	}
+
+	@Test
 	void laListeProposeLeReferentielCommeFiltre() throws Exception {
 		String page = mvc.perform(get("/sample").with(as("admin"))).andExpect(status().isOk()).andReturn()
 				.getResponse().getContentAsString();
