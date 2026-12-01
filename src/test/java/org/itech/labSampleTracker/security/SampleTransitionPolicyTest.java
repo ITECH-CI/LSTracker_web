@@ -133,5 +133,21 @@ class SampleTransitionPolicyTest {
 		assertEquals("Étape réservée au convoyeur (remise des résultats) : refusée pour un compte de laboratoire.", l);
 	}
 
+	@Test
+	void leRangDesStatutsSuitLeParcours() {
+		String[] parcours = { "ON_TRANSIT", "RECEIVED_AT_HUB", "ACCEPTED_AT_HUB", "RECEIVED_AT_DISTRICT_LAB",
+				"ACCEPTED_AT_DISTRICT_LAB", "ANALYSIS_DONE", "RESULT_COLLECTED", "RESULT_ON_SITE" };
+		for (int i = 1; i < parcours.length; i++) {
+			assertTrue(SampleTransitionPolicy.goesBack(parcours[i], parcours[i - 1]), parcours[i - 1]);
+			assertFalse(SampleTransitionPolicy.goesBack(parcours[i - 1], parcours[i]), parcours[i]);
+		}
+		assertTrue(SampleTransitionPolicy.goesBack("ACCEPTED_AT_DISTRICT_LAB", "RECEIVED_AT_DISTRICT_LAB"));
+		assertTrue(SampleTransitionPolicy.goesBack("RESULT_ON_SITE", "RESULT_COLLECTED"));
+		assertFalse(SampleTransitionPolicy.goesBack("ACCEPTED_AT_DISTRICT_LAB", "ACCEPTED_AT_DISTRICT_LAB"));
+		assertFalse(SampleTransitionPolicy.goesBack("NON_CONFORM", "ANALYSIS_FAILED"), "même rang");
+		assertFalse(SampleTransitionPolicy.goesBack(null, "ON_TRANSIT"));
+		assertFalse(SampleTransitionPolicy.goesBack("ACCEPTED_AT_HUB", "INCONNU"));
+	}
+
 
 }

@@ -354,5 +354,68 @@ class TransitionControlIntegrationTest {
 		}
 	}
 
+	private Map<String, Object> row(String uuid) {
+		return jdbc.queryForMap("SELECT ss.status, s.accepted_at_lab_date, s.lab_number, s.deliver_at_lab_date, "
+				+ "s.result_collection_date, s.result_delivery_date, s.collection_end_mileage FROM sample s "
+				+ "JOIN sample_status ss ON ss.id = s.sample_status_id WHERE s.uuid = :u", Map.of("u", uuid));
+	}
 
+	@Test
+	void unConvoyeurQuiRenvoieTransmisApresLAcceptationNeFaitPasReculer() throws Exception {
+		String uuid = UUID.randomUUID().toString();
+		Map<String, Object> deposited = collected(uuid);
+		apply(Transition.DEPOT, deposited);
+		push("convoyeur", List.of(deposited));
+		Map<String, Object> accepted = new HashMap<>(deposited);
+		apply(Transition.ACCEPTATION, accepted);
+		push("labo", List.of(accepted));
+		Map<String, Object> before = row(uuid);
+
+		// Copie du téléphone restée à « Transmis », avec un kilométrage saisi.
+		Map<String, Object> stale = new HashMap<>(deposited);
+		stale.put("end_mileage", 42);
+		JsonNode r = push("convoyeur", List.of(stale));
+		assertEquals(1, r.get("mapped").size(), r.toString());
+		assertEquals(0, r.get("rejected").size(), "aucun refus");
+		Map<String, Object> after = row(uuid);
+		assertEquals("ACCEPTED_AT_DISTRICT_LAB", after.get("status"));
+		assertEquals(before.get("accepted_at_lab_date"), after.get("accepted_at_lab_date"));
+		assertEquals(before.get("lab_number"), after.get("lab_number"));
+		assertEquals(42, after.get("collection_end_mileage"), "les autres champs sont appliqués");
+	}
+
+	@Test
+	void unConvoyeurQuiRenvoieResultatsRecuperesApresLaRemiseNeFaitPasReculer() throws Exception {
+		String uuid = UUID.randomUUID().toString();
+		Map<String, Object> collectedResults = collected(uuid);
+		apply(Transition.RECUPERATION_RESULTATS, collectedResults);
+		push("convoyeur", List.of(collectedResults));
+		Map<String, Object> delivered = new HashMap<>(collectedResults);
+		apply(Transition.REMISE_RESULTATS, delivered);
+		push("convoyeur", List.of(delivered));
+		Map<String, Object> before = row(uuid);
+
+		JsonNode r = push("convoyeur", List.of(collectedResults));
+		assertEquals(1, r.get("mapped").size(), r.toString());
+		assertEquals(0, r.get("rejected").size());
+		Map<String, Object> after = row(uuid);
+		assertEquals("RESULT_ON_SITE", after.get("status"));
+		assertNotNull(after.get("result_delivery_date"));
+		assertEquals(before.get("result_delivery_date"), after.get("result_delivery_date"));
+	}
+
+	@Test
+	void ancienneApiPasDeReculDeStatut() throws Exception {
+		String uuid = UUID.randomUUID().toString();
+		Map<String, Object> accepted = collected(uuid);
+		apply(Transition.ACCEPTATION, accepted);
+		push("administrateur", List.of(accepted));
+		int sampleId = jdbc.queryForObject("SELECT id FROM sample WHERE uuid = :u", Map.of("u", uuid), Integer.class);
+
+		mvc.perform(post("/api/tracker/deliver_sample_at_lab").with(user(userDetails.loadUserByUsername("convoyeur")))
+				.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"sampleId\":" + sampleId + ",\"labId\":" + lab + ",\"collectionEndMileage\":7}"))
+				.andReturn();
+		assertEquals("ACCEPTED_AT_DISTRICT_LAB", status(uuid));
+	}
 }

@@ -108,6 +108,14 @@ public class SampleSyncService {
 			// Contrôle des étapes avant toute écriture : un refus ne touche ni
 			// l'échantillon ni le reste du lot.
 			final SampleTransitionPolicy.Before before = isNew ? null : before(s);
+			// Pas de recul par synchronisation : une copie qui ramène l'échantillon
+			// à une étape antérieure garde le statut et les dates ultérieures du
+			// serveur ; le reste de l'envoi est traité normalement.
+			if (before != null && SampleTransitionPolicy.goesBack(before.status(), it.getSample_status())) {
+				log.info("sync.push recul ignoré (user={}, uuid={}) : statut serveur {}, statut reçu {}",
+						user != null ? user.getLogin() : null, it.getUuid(), before.status(), it.getSample_status());
+				holdBack(it, before);
+			}
 			final SampleTransitionPolicy.Requested requested = requested(it);
 			final String refusal = SampleTransitionPolicy
 					.refusal(profile, before, SampleTransitionPolicy.stepsOf(before, requested)).orElse(null);
@@ -316,6 +324,35 @@ public class SampleSyncService {
 						: (sr != null && sr.getSiteId() != null ? sr.getSiteId().longValue() : null),
 				s.getDeliverAtLabDate(), s.getLabId() == null ? null : s.getLabId().longValue(),
 				s.getResultCollectionDate(), s.getResultDeliveryDate());
+	}
+
+	/**
+	 * Envoi qui recule : statut, dates des étapes postérieures à l'étape reçue
+	 * et rejet reprennent les valeurs du serveur.
+	 */
+	private static void holdBack(SampleUpsertItem it, SampleTransitionPolicy.Before b) {
+		int requested = SampleTransitionPolicy.rank(it.getSample_status());
+		it.setSample_status(b.status());
+		if (requested < 3) {
+			it.setDelivered_date(DateUtils.toIso(b.delivered()));
+		}
+		if (requested < 4) {
+			it.setAccepted_date(DateUtils.toIso(b.accepted()));
+			it.setLab_number(b.labNumber());
+		}
+		if (requested < 5) {
+			it.setAnalysis_completed_date(DateUtils.toIso(b.analysisCompleted()));
+			it.setAnalysis_released_date(DateUtils.toIso(b.analysisReleased()));
+			it.setRejection_type_id(b.rejectionType() == null ? null : b.rejectionType().longValue());
+			it.setRejection_comment(b.rejectionComment());
+			it.setRejection_date(DateUtils.toIso(b.rejectionDate()));
+		}
+		if (requested < 6) {
+			it.setResult_collection_date(DateUtils.toIso(b.resultCollection()));
+		}
+		if (requested < 7) {
+			it.setResult_delivered_date(DateUtils.toIso(b.resultDelivery()));
+		}
 	}
 
 	/** Dates d'étape de l'état serveur, sous les mêmes noms que {@link #datesOf(SampleTransitionPolicy.Requested)}. */

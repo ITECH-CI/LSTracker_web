@@ -142,7 +142,7 @@ public class TrackingController extends BaseController {
 			sample.setPatientIdentifier(collectedSample.getPatientIdentifier());
 			sample.setSampleIdentifier(collectedSample.getSampleIdentifier());
 			sample.setSampleRetrievingId(retrieving.getId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ON_TRANSIT.name()).getId());
+			applyStatus(sample, ESampleStatus.ON_TRANSIT.name());
 			sample.setRequesterSiteName(requester.getName());
 			sample.setDestinationLabName(destinationLab.getLabName());
 			sample.setLastupdatedAt(new Date());
@@ -178,7 +178,7 @@ public class TrackingController extends BaseController {
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.RECEIVED_AT_HUB.name()).getId());
+			applyStatus(sample, ESampleStatus.RECEIVED_AT_HUB.name());
 			sample.setDeliverAtHubDate(new Date());
 			sample.setHubId(collectedSample.getHubId());
 			sample.setLabNumber(collectedSample.getLabNumber());
@@ -236,7 +236,7 @@ public class TrackingController extends BaseController {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
 			sample.setLabNumber(collectedSample.getLabNumber());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ACCEPTED_AT_HUB.name()).getId());
+			applyStatus(sample, ESampleStatus.ACCEPTED_AT_HUB.name());
 			sample.setAcceptedAtHubDate(dateFormat.parse(collectedSample.getAcceptedAtHubDate()));
 			sample.setHubId(collectedSample.getHubId());
 			sample.setLastupdatedAt(new Date());
@@ -257,7 +257,7 @@ public class TrackingController extends BaseController {
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.NON_CONFORM.name()).getId());
+			applyStatus(sample, ESampleStatus.NON_CONFORM.name());
 			sample.setRejectionDate(new Date());
 			sample.setLastupdatedAt(new Date());
 			sample = sampleService.create(sample);
@@ -313,7 +313,7 @@ public class TrackingController extends BaseController {
 				sample.setPatientIdentifier(collectedSample.getPatientIdentifier());
 				sample.setSampleIdentifier(collectedSample.getSampleIdentifier());
 				sample.setSampleRetrievingId(retrieving.getId());
-				sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ON_TRANSIT.name()).getId());
+				applyStatus(sample, ESampleStatus.ON_TRANSIT.name());
 				sample.setLabNumber(collectedSample.getLabNumber());
 				sampleService.create(sample);
 				collectedSample.setSampleId(sample.getId());
@@ -360,7 +360,7 @@ public class TrackingController extends BaseController {
 			}
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(status).getId());
+			applyStatus(sample, status);
 			sample.setDeliverAtLabDate(new Date());
 			sample.setLabId(collectedSample.getLabId());
 			sample.setLastupdatedAt(new Date());
@@ -406,7 +406,7 @@ public class TrackingController extends BaseController {
 			}
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(status).getId());
+			applyStatus(sample, status);
 			sample.setAcceptedAtLabDate(new Date());
 			sample.setLabNumber(collectedSample.getLabNumber());
 			sample.setLabId(collectedSample.getLabId());
@@ -429,7 +429,7 @@ public class TrackingController extends BaseController {
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.RESULT_COLLECTED.name()).getId());
+			applyStatus(sample, ESampleStatus.RESULT_COLLECTED.name());
 			sample.setResultCollectionDate(new Date());
 			sample.setLastupdatedAt(new Date());
 			sample.setResultStartMileage(collectedSample.getResultStartMileage());
@@ -462,7 +462,7 @@ public class TrackingController extends BaseController {
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.RESULT_ON_SITE.name()).getId());
+			applyStatus(sample, ESampleStatus.RESULT_ON_SITE.name());
 			sample.setResultEndMileage(collectedSample.getResultEndMileage());
 			sample.setResultDeliveryDate(new Date());
 			sample.setLastupdatedAt(new Date());
@@ -496,7 +496,7 @@ public class TrackingController extends BaseController {
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ANALYSIS_DONE.name()).getId());
+			applyStatus(sample, ESampleStatus.ANALYSIS_DONE.name());
 			sample.setAnalysisCompletedDate(dateFormat.parse(collectedSample.getAnalysisCompletedDate()));
 			sample.setAnalysisReleasedDate(dateFormat.parse(collectedSample.getAnalysisReleasedDate()));
 			sample.setResultReportedDate(new Date());
@@ -520,7 +520,7 @@ public class TrackingController extends BaseController {
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			sample.setSampleStatusId(sampleStatusService.findByStatus(ESampleStatus.ANALYSIS_FAILED.name()).getId());
+			applyStatus(sample, ESampleStatus.ANALYSIS_FAILED.name());
 			sample.setAnalysisCompletedDate(dateFormat.parse(collectedSample.getAnalysisCompletedDate()));
 			sample.setLastupdatedAt(new Date());
 			sample = sampleService.create(sample);
@@ -672,5 +672,24 @@ public class TrackingController extends BaseController {
 					user != null ? user.getLogin() : null, profile, step, message);
 			throw new TransitionNotAllowedException(message);
 		});
+	}
+
+	/**
+	 * Statut posé par un point d'accès, sauf s'il ramenait l'échantillon à une
+	 * étape antérieure à celle du serveur : il est alors gardé, et l'écart
+	 * journalisé (même règle que la synchronisation).
+	 */
+	private void applyStatus(Sample sample, String target) {
+		String current = null;
+		if (sample.getSampleStatusId() != null) {
+			org.itech.labSampleTracker.entities.SampleStatus st = sampleStatusService.getOne(sample.getSampleStatusId());
+			current = st != null ? st.getStatus() : null;
+		}
+		if (SampleTransitionPolicy.goesBack(current, target)) {
+			log.info("api/tracker recul ignoré (échantillon {}) : statut serveur {}, statut demandé {}",
+					sample.getId(), current, target);
+			return;
+		}
+		sample.setSampleStatusId(sampleStatusService.findByStatus(target).getId());
 	}
 }

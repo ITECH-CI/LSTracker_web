@@ -110,6 +110,36 @@ public final class SampleTransitionPolicy {
 		}
 	}
 
+	/**
+	 * Rang d'un statut dans le parcours de l'échantillon, pour repérer un
+	 * envoi qui le ramènerait en arrière : collecte, dépôt puis acceptation au
+	 * labo relais, dépôt puis acceptation au labo, issue de l'analyse (rejet,
+	 * analyse terminée ou échouée), récupération puis remise des résultats.
+	 * -1 pour un statut inconnu.
+	 */
+	public static int rank(String status) {
+		if (status == null) {
+			return -1;
+		}
+		String s = status.trim();
+		return switch (s) {
+		case "ON_TRANSIT" -> 0;
+		case "RECEIVED_AT_HUB" -> 1;
+		case "ACCEPTED_AT_HUB" -> 2;
+		case "NON_CONFORM", "ANALYSIS_DONE", "ANALYSIS_FAILED" -> 5;
+		case "RESULT_COLLECTED" -> 6;
+		case "RESULT_ON_SITE" -> 7;
+		default -> s.startsWith("RECEIVED_AT_") ? 3 : s.startsWith("ACCEPTED_AT_") ? 4 : -1;
+		};
+	}
+
+	/** Le statut demandé ramènerait l'échantillon à une étape antérieure à celle du serveur. */
+	public static boolean goesBack(String serverStatus, String requestedStatus) {
+		int server = rank(serverStatus);
+		int requested = rank(requestedStatus);
+		return server >= 0 && requested >= 0 && requested < server;
+	}
+
 	private static final Set<String> CONSULTATION_ROLES = Set.of(UserRole.MANAGER.getRole(),
 			UserRole.SUPERVISEUR_REGION.getRole(), UserRole.SUPERVISEUR_DISTRICT.getRole());
 
