@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -23,6 +25,7 @@ import org.itech.labSampleTracker.entities.SampleRejection;
 import org.itech.labSampleTracker.entities.SampleRetrieving;
 import org.itech.labSampleTracker.entities.SampleStatus;
 import org.itech.labSampleTracker.entities.SampleType;
+import org.itech.labSampleTracker.helper.DateEntryWindow;
 import org.itech.labSampleTracker.security.SampleTransitionPolicy;
 import org.itech.labSampleTracker.entities.Site;
 import org.itech.labSampleTracker.enums.UserType;
@@ -42,6 +45,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class SampleSyncService {
 
 	private static final Logger log = LoggerFactory.getLogger(SampleSyncService.class);
+
+	@Autowired
+	private org.itech.labSampleTracker.helper.DateEntryWindow dateEntryWindow;
+
+	@Autowired
+	private org.itech.labSampleTracker.dao.SampleDateReviewRepository dateReviewRepo;
 
 	@Autowired
 	private org.itech.labSampleTracker.service.SampleNatureService sampleNatureService;
@@ -99,13 +108,26 @@ public class SampleSyncService {
 			// Contrôle des étapes avant toute écriture : un refus ne touche ni
 			// l'échantillon ni le reste du lot.
 			final SampleTransitionPolicy.Before before = isNew ? null : before(s);
+			final SampleTransitionPolicy.Requested requested = requested(it);
 			final String refusal = SampleTransitionPolicy
-					.refusal(profile, before, SampleTransitionPolicy.stepsOf(before, requested(it))).orElse(null);
+					.refusal(profile, before, SampleTransitionPolicy.stepsOf(before, requested)).orElse(null);
 			if (refusal != null) {
 				response.getRejected().add(new SamplePushResponse.Rejected(it.getUuid(),
 						SamplePushResponse.Rejected.TRANSITION_NOT_ALLOWED, refusal));
 				log.warn("sync.push refusé (user={}, profil={}, uuid={}) : {}",
 						user != null ? user.getLogin() : null, profile, it.getUuid(), refusal);
+				continue;
+			}
+			// Dates saisies ou modifiées : seules les dates impossibles sont
+			// refusées (saisie hors ligne parfois tardive).
+			final Map<String, Date> enteredDates = DateEntryWindow.changed(before == null ? null : datesOf(before),
+					datesOf(requested));
+			final String dateError = dateEntryWindow.firstSyncError(enteredDates).orElse(null);
+			if (dateError != null) {
+				response.getRejected().add(new SamplePushResponse.Rejected(it.getUuid(),
+						SamplePushResponse.Rejected.DATE_OUT_OF_WINDOW, dateError));
+				log.warn("sync.push date refusée (user={}, uuid={}) : {}",
+						user != null ? user.getLogin() : null, it.getUuid(), dateError);
 				continue;
 			}
 			if (isNew) {
@@ -215,9 +237,10 @@ public class SampleSyncService {
 			s.setAnalysisReleasedDate(DateUtils.parseIsoDateTimeOrNull(it.getAnalysis_released_date()));
 			keepServerValues(s, before, profile, it);
 
-			// Dates incohérentes (futur, avant la collecte…) : acceptées mais
-			// journalisées, pour ne pas perdre une saisie faite hors ligne ou
-			// venant d'une ancienne version de l'app.
+			// Autres incohérences de dates (étape avant la collecte, ordre au sein
+			// d'une chaîne…) : acceptées mais journalisées, pour ne pas perdre une
+			// saisie faite hors ligne ou venant d'une ancienne version de l'app.
+			// Les dates impossibles ont été refusées plus haut.
 			try {
 				SampleDateValidator.validate(s);
 			} catch (IllegalArgumentException ex) {
@@ -227,6 +250,18 @@ public class SampleSyncService {
 
 			s.setLastupdatedAt(new Date());
 			s = sampleRepo.save(s);
+
+			// Dates antérieures à la fenêtre de saisie : acceptées, journalisées et
+			// inscrites dans la liste des dates à vérifier.
+			for (Map.Entry<String, Date> d : enteredDates.entrySet()) {
+				if (dateEntryWindow.beforeWindow(d.getValue())) {
+					dateReviewRepo.recordOutsideWindow(s.getId(), d.getKey(), d.getValue(), dateEntryWindow.days(),
+							user != null ? user.getId() : null);
+					log.warn("sync.push date antérieure à la fenêtre de {} jours (user={}, uuid={}) : {} = {}",
+							dateEntryWindow.days(), user != null ? user.getLogin() : null, it.getUuid(), d.getKey(),
+							d.getValue());
+				}
+			}
 
 			SampleRejection existingRejection = rejectionService.getOneBySampleId(s.getId());
 
@@ -281,6 +316,35 @@ public class SampleSyncService {
 						: (sr != null && sr.getSiteId() != null ? sr.getSiteId().longValue() : null),
 				s.getDeliverAtLabDate(), s.getLabId() == null ? null : s.getLabId().longValue(),
 				s.getResultCollectionDate(), s.getResultDeliveryDate());
+	}
+
+	/** Dates d'étape de l'état serveur, sous les mêmes noms que {@link #datesOf(SampleTransitionPolicy.Requested)}. */
+	private static Map<String, Date> datesOf(SampleTransitionPolicy.Before b) {
+		Map<String, Date> m = new LinkedHashMap<>();
+		m.put("collecte", b.collection());
+		m.put("ramassage", b.pickup());
+		m.put("dépôt au labo", b.delivered());
+		m.put("acceptation au labo", b.accepted());
+		m.put("fin d'analyse", b.analysisCompleted());
+		m.put("validation biologique", b.analysisReleased());
+		m.put("récupération des résultats", b.resultCollection());
+		m.put("remise des résultats", b.resultDelivery());
+		m.put("rejet", b.rejectionDate());
+		return m;
+	}
+
+	private static Map<String, Date> datesOf(SampleTransitionPolicy.Requested r) {
+		Map<String, Date> m = new LinkedHashMap<>();
+		m.put("collecte", r.collection());
+		m.put("ramassage", r.pickup());
+		m.put("dépôt au labo", r.delivered());
+		m.put("acceptation au labo", r.accepted());
+		m.put("fin d'analyse", r.analysisCompleted());
+		m.put("validation biologique", r.analysisReleased());
+		m.put("récupération des résultats", r.resultCollection());
+		m.put("remise des résultats", r.resultDelivery());
+		m.put("rejet", r.rejectionDate());
+		return m;
 	}
 
 	private static SampleTransitionPolicy.Requested requested(SampleUpsertItem it) {

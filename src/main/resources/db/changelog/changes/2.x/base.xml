@@ -40,6 +40,8 @@
 		relativeToChangelogFile="true" />
 	<include file="./add_sample_nature_referential.xml"
 		relativeToChangelogFile="true" />
+	<include file="./add_sample_date_review.xml"
+		relativeToChangelogFile="true" />
 
 
 

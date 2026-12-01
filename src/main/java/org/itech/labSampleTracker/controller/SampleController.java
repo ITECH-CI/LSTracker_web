@@ -17,6 +17,7 @@ import org.itech.labSampleTracker.enums.ESampleStatus;
 import org.itech.labSampleTracker.exception.ResourceNotFoundException;
 import org.springframework.security.access.AccessDeniedException;
 import org.itech.labSampleTracker.helper.ExportUtils;
+import org.itech.labSampleTracker.helper.DateEntryWindow;
 import org.itech.labSampleTracker.helper.SampleDateValidator;
 import org.itech.labSampleTracker.security.ActivityLogService;
 import org.itech.labSampleTracker.security.AdminWrite;
@@ -66,6 +67,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequestMapping("/sample")
 @Slf4j
 public class SampleController {
+
+	@Autowired
+	private DateEntryWindow dateEntryWindow;
 
 	@Autowired
 	private org.itech.labSampleTracker.service.SampleNatureService sampleNatureService;
@@ -360,6 +364,20 @@ public class SampleController {
 			// puis on applique PAR-DESSUS les champs du DTO. Si on créait
 			// une entité vierge, Hibernate refuserait l'update avec id
 			// existant + version null (optimistic locking @Version).
+			// Contrôle des dates sur une copie, avant de toucher à l'échantillon
+			// chargé : celui-ci reste attaché à la session, et une saisie refusée
+			// appliquée dessus serait écrite en base par la requête suivante.
+			// Fenêtre de saisie : seules les dates saisies ou modifiées comptent.
+			Sample candidate = new Sample();
+			BeanUtils.copyProperties(oldSample, candidate);
+			BeanUtils.copyProperties(sampleToUpdate, candidate, "id", "version", "uuid", "createdAt",
+					"sampleRetrievingId");
+			dateEntryWindow.firstWebError(DateEntryWindow.changed(DateEntryWindow.stepDates(oldSample),
+					DateEntryWindow.stepDates(candidate))).ifPresent(message -> {
+						throw new IllegalArgumentException(message);
+					});
+			SampleDateValidator.validate(candidate);
+
 			updatedSample = oldSample;
 			BeanUtils.copyProperties(sampleToUpdate, updatedSample, "id", "version", "uuid",
 					"createdAt", "sampleRetrievingId");

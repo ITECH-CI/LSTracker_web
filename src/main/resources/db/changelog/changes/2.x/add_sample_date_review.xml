@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+	xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.1.xsd">
+
+	<!--
+		Dates à vérifier : une date d'étape reçue par la synchronisation et
+		antérieure à la fenêtre de saisie (propriété lstracker.saisie.fenetre-jours)
+		est acceptée, puis inscrite ici pour être vérifiée à la main, comme les
+		dates traitées par scripts/sql/dates_aberrantes.sql. Une même date n'est
+		inscrite qu'une fois par échantillon et par étape.
+	-->
+	<changeSet id="011-sample-date-review" author="lstracker">
+		<createTable tableName="sample_date_review">
+			<column name="id" type="BIGINT" autoIncrement="true">
+				<constraints primaryKey="true" primaryKeyName="pk_sample_date_review" />
+			</column>
+			<column name="sample_id" type="INT">
+				<constraints nullable="false" foreignKeyName="fk_sample_date_review_sample"
+					referencedTableName="sample" referencedColumnNames="id" deleteCascade="true" />
+			</column>
+			<column name="step" type="VARCHAR(50)">
+				<constraints nullable="false" />
+			</column>
+			<column name="entered_date" type="TIMESTAMP">
+				<constraints nullable="false" />
+			</column>
+			<column name="reason" type="VARCHAR(30)" defaultValue="OUTSIDE_WINDOW">
+				<constraints nullable="false" />
+			</column>
+			<column name="window_days" type="INT" />
+			<column name="app_user_id" type="INT" />
+			<column name="created_at" type="TIMESTAMP" defaultValueComputed="LOCALTIMESTAMP">
+				<constraints nullable="false" />
+			</column>
+			<column name="reviewed_at" type="TIMESTAMP" />
+		</createTable>
+		<addUniqueConstraint tableName="sample_date_review" columnNames="sample_id, step, entered_date"
+			constraintName="uk_sample_date_review" />
+	</changeSet>
+
+</databaseChangeLog>

@@ -32,6 +32,9 @@ public class MetaService {
 	private org.itech.labSampleTracker.service.SampleNatureService sampleNatureService;
 
 	@Autowired
+	private org.itech.labSampleTracker.helper.DateEntryWindow dateEntryWindow;
+
+	@Autowired
 	private CircuitService circuitService;
 
 	@Autowired
@@ -118,7 +121,7 @@ public class MetaService {
 				+ Instant.now().toString();
 
 		return new MetaFullResponse(version, labs, circuits, sites, rejections, circuitSites, allLabs,
-				sampleTypes(), sampleNatures());
+				sampleTypes(), sampleNatures(), dateEntryWindow.days());
 	}
 
 	/** Natures du bilan : code = name, libellé = description (ou name si elle est vide). */

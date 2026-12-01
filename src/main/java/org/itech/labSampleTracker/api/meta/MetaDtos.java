@@ -34,6 +34,6 @@ public class MetaDtos {
 	 */
 	public record MetaFullResponse(String version, List<LabDto> labs, List<CircuitDto> circuits, List<SiteDto> sites,
 			List<RejectionTypeDto> rejectionTypes, List<CircuitSiteDto> circuitSites, List<LabDto> allLabs,
-			List<ReferenceDto> sampleTypes, List<ReferenceDto> sampleNatures) {
+			List<ReferenceDto> sampleTypes, List<ReferenceDto> sampleNatures, int entryWindowDays) {
 	}
 }
