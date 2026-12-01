@@ -400,6 +400,7 @@ Tu peux supprimer les anciens dossiers `lstracker-deploy-X.Y.Z` après quelques 
    - [ ] `sudo nginx -t` sans erreur, puis `sudo systemctl reload nginx`.
    - [ ] `curl -s -o /dev/null -w '%{http_code}\n' https://<domaine>/api/tracker/sample_in_transit` renvoie `410`.
    - [ ] La connexion du mobile (`/api_v2/auth/login`) et une synchronisation fonctionnent toujours.
+   - Limite connue de l'ancienne API, sans objet après la coupure : `deliver_sample_at_lab` annonce encore le statut « Transmis » quand le dépôt est figé (échantillon déjà reçu par le laboratoire), alors que le serveur garde le dépôt et le statut enregistrés.
 
 5. **Reprise des comptes « Utilisateur » qui sont des convoyeurs (DISD).**
    - [ ] Chaque compte de la requête 7.1 passe au profil « Convoyeur » depuis Administration › Utilisateurs ; ses circuits restent affectés.
