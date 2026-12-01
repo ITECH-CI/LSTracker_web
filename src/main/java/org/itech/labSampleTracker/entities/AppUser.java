@@ -49,6 +49,14 @@ public class AppUser implements Serializable {
 	@Column(name = "password_reset")
 	private Boolean passwordReset;
 
+	/** Date du verrouillage (null : non verrouillé, ou verrouillé avant que la date soit enregistrée). */
+	@Column(name = "locked_at")
+	private java.util.Date lockedAt;
+
+	/** Cause du verrouillage : LOGIN_ATTEMPTS (échecs de connexion) ou ADMIN. */
+	@Column(name = "lock_reason", length = 20)
+	private String lockReason;
+
 	@Column(name = "is_active", nullable = false)
 	private Boolean isActive;
 

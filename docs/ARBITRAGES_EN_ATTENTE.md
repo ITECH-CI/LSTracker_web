@@ -1,4 +1,4 @@
-# LSTracker — Points en attente d'arbitrage
+# LSTracker : points en attente d'arbitrage
 
 *Note du 23/09/2026 · version 2.2.3 (web et mobile), déployée en démonstration.*
 
@@ -11,7 +11,7 @@ charge est engagé sans attendre.
 
 ## Décisions de fond
 
-### 1. Profils d'habilitation et reprise des comptes — cahier V.2 et V.4
+### 1. Profils d'habilitation et reprise des comptes (cahier V.2 et V.4)
 
 **Constat.** Le cahier définit sept profils (administrateur national,
 administrateur régional, superviseur de district, superviseur de laboratoire,
@@ -32,7 +32,7 @@ toute bascule.
 
 **Charge.** 4 à 6 jours de développement, plus la recette du cloisonnement des accès.
 
-### 2. Dénominateur du kilométrage moyen — cahier VI.2
+### 2. Dénominateur du kilométrage moyen (cahier VI.2)
 
 **Constat.** Le cahier prévoit que ce dénominateur « sera arrêté avec la DAP et
 la DISD ». Il est aujourd'hui fixé à **« distance totale ÷ total des
@@ -49,7 +49,7 @@ correction.
 **Recommandation.** Conserver le dénominateur actuel et afficher à côté la
 distance moyenne par trajet.
 
-### 3. Mode « cohorte » de l'entonnoir — observation 1.1
+### 3. Mode « cohorte » de l'entonnoir (observation 1.1)
 
 **Constat.** Chaque étape compte les échantillons dont *cette* étape a eu lieu
 dans la période : un échantillon collecté en août et déposé en septembre compte
@@ -79,7 +79,7 @@ taux de passage. **Charge** : 3 à 4 jours.
 
 ## Décisions opérationnelles
 
-### 4. Nettoyage des axes — observation mobile 1-2
+### 4. Nettoyage des axes (observation mobile 1-2)
 
 Des laboratoires figurent comme **sites de collecte** dans les axes. Un script
 (`scripts/sql/labos_dans_les_axes.sql`) a été préparé et seulement
@@ -114,13 +114,13 @@ démonstration passe en 2.2.3 sans intervention (changesets Liquibase
 appliqués). **Décidé** : la correction des dates aberrantes (point 7) sera
 appliquée à la production au moment de la migration.
 
-### 7. Qualité de saisie — action terrain
+### 7. Qualité de saisie (action terrain)
 
 Les corrections ont mis en évidence des défauts de saisie qu'aucun
 développement ne corrige a posteriori :
 
 - **24 732 relevés kilométriques inexploitables** en démonstration (départ à 0, arrivée avant le départ, plus de 1 000 km) ;
-- **77 dossiers** aux dates incohérentes sur la base de test (étape antérieure à la collecte, date future) — la saisie est désormais contrôlée, mais l'existant reste à corriger ;
+- **77 dossiers** aux dates incohérentes sur la base de test (étape antérieure à la collecte, date future) : la saisie est désormais contrôlée, mais l'existant reste à corriger ;
 - **423 échantillons sur 46 392** (données de production, 24/09) avec une année mal tapée : surtout « 0025 » pour 2025 (août-octobre 2025), aussi 0204, 2028, 2055, 20244. Ces échantillons sortent de toutes les périodes du tableau de bord. La saisie refuse désormais toute date antérieure au 01/01/2024 ou future. Le script `scripts/sql/dates_aberrantes.sql` corrige l'année d'après la date d'enregistrement ; les cas où la correction contredirait les autres dates sont laissés à vérifier à la main.
 
 **Décidé** : correction des dates appliquée en démonstration, puis en
@@ -129,7 +129,7 @@ production lors de la migration.
 **À décider** : une campagne de rappel auprès des convoyeurs, et le
 traitement des dossiers « à vérifier ».
 
-### 8. Ancienne API mobile (`/api/tracker`) — sécurité
+### 8. Ancienne API mobile (`/api/tracker`) : sécurité
 
 L'ancienne API de l'application mobile (antérieure à `/api_v2`) est toujours
 en ligne. Ses opérations d'écriture sont **déjà inopérantes** (rejetées par la
@@ -156,7 +156,7 @@ suppose un serveur de messagerie et des destinataires.
 **À décider** : le canal (courriel, et lequel) et les destinataires
 (exploitation I-TECH, DISD).
 
-### 10. Périmètre de l'application mobile — cahier VIII
+### 10. Périmètre de l'application mobile (cahier VIII)
 
 Le cahier précise que l'application mobile **n'entre pas dans le périmètre de
 développement** du contrat, hors répercussions du maillage. Des évolutions
@@ -166,15 +166,32 @@ contrôle des dates, résultats prêts en lot, droits du biologiste).
 **À décider** : les rattacher au présent contrat, ou à une expression de
 besoin distincte comme le prévoit le cahier.
 
+### 11. Nature du prélèvement absente
+
+Nature du prélèvement : absente sur 100 % des échantillons de 2024 et 73 % de
+ceux de 2025 (champ introduit en cours d'année 2025), puis 4,6 % en 2026. Les
+cas de 2026 viennent tous du mobile (aucun du web), de téléphones restés sur
+une version antérieure à la nature obligatoire : Korhogo1 (68 % des cas, mis à
+jour mi-octobre), Rider7, et deux nouveaux convoyeurs équipés en octobre d'un
+ancien APK. Depuis fin novembre, plus aucun cas. On laisse l'historique en
+l'état, sans déduire la nature à partir du type. Pour la 2.3.0 : version
+minimale imposée à la synchronisation, et suivi des versions par compte.
+
+### 12. Dates aberrantes
+
+Dates aberrantes : environ 394 échantillons en production ont une année hors
+plage. Leur correction est prévue à la migration (voir point 7). D'ici là, et
+pour tout nouveau cas, ils sont exclus des durées depuis la 2.2.4.
+
 ---
 
-## Engagé sans attendre d'arbitrage — réalisé le 23/09
+## Engagé sans attendre d'arbitrage, réalisé le 23/09
 
 - **Conformité au cahier** : filtres homogènes sur toutes les visualisations
   (VI.3), non-conformités et échecs d'analyse distincts, rang et écart à la
   moyenne dans la répartition, taux de non-conformité par site et par type,
   classement des convoyeurs avec délai médian d'acheminement (VI.2).
-- **Sécurité (V.3)** : trois défauts de périmètre corrigés — un filtre
+- **Sécurité (V.3)** : trois défauts de périmètre corrigés : un filtre
   géographique levait la restriction aux sites de l'utilisateur ; l'export CSV
   des échantillons renvoyait tout le pays ; la fiche d'un échantillon était
   accessible par son identifiant hors périmètre.

@@ -23,8 +23,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Un échantillon dont une date d'étape précède le 1er janvier 2024 reste
- * compté dans les volumes mais sort de toutes les durées.
+ * Un échantillon dont une date d'étape précède le 1er janvier 2024 ou
+ * dépasse demain reste compté dans les volumes mais sort de toutes les
+ * durées.
  *
  * <p>Un même district, type CV, même laboratoire :
  * <ul>
@@ -36,13 +37,16 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * de début de période) ;</li>
  * <li>E : parcours complet de juin 2024, TAT de 10 jours ;</li>
  * <li>F : résultat sur site en septembre 2026 sans date de remise (dossier
- * terminé sans sa date de fin, dates toutes postérieures à 2024).</li>
+ * terminé sans sa date de fin, dates toutes postérieures à 2024) ;</li>
+ * <li>G : collecté en octobre 2026, résultat remis en « 2824 » (année mal
+ * saisie, dans le futur).</li>
  * </ul>
  * Sans le garde-fou, la médiane du TAT de A et B serait d'environ −365 000
- * jours, celle de D et E d'environ +365 000.
+ * jours, celle de D et E d'environ +365 000, celle de A et G d'environ
+ * +290 000.
  */
 @Testcontainers(disabledWithoutDocker = true)
-class DurationsFrom2024Test {
+class DurationsInRangeTest {
 
 	@Container
 	static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:14");
@@ -54,7 +58,7 @@ class DurationsFrom2024Test {
 	private static DashboardNativeRepository steps;
 	private static ReportJdbcRepository reports;
 	private static ConsistencyCheckService checks;
-	private static int district, sampleA, sampleB, sampleC, sampleD, sampleF;
+	private static int district, sampleA, sampleB, sampleC, sampleD, sampleF, sampleG;
 
 	@BeforeAll
 	static void schemaAndData() throws Exception {
@@ -86,6 +90,8 @@ class DurationsFrom2024Test {
 				"2024-06-14 08:00", "2024-06-15 08:00", "2024-06-16 08:00", "2024-06-20 08:00");
 		sampleF = sample(retrieving, lab, "RESULT_ON_SITE", "2026-09-08 08:00", "2026-09-09 08:00",
 				"2026-09-10 08:00", "2026-09-12 08:00", "2026-09-13 08:00", "2026-09-14 08:00", null);
+		sampleG = sample(retrieving, lab, "RESULT_ON_SITE", "2026-10-08 08:00", "2026-10-09 08:00",
+				"2026-10-10 08:00", "2026-10-12 08:00", "2026-10-13 08:00", "2026-10-14 08:00", "2824-10-18 08:00");
 	}
 
 	private static int id(String sql) {
@@ -117,9 +123,9 @@ class DurationsFrom2024Test {
 	}
 
 	@Test
-	void leTatDuTableauDeBordIgnoreLesDatesAnterieuresA2024() {
+	void leTatDuTableauDeBordIgnoreLesDatesHorsPlage() {
 		Map<String, Object> funnel = dashboard.funnel(period());
-		assertEquals(3, ((Number) funnel.get("total")).intValue(), "A, B et C restent comptés");
+		assertEquals(4, ((Number) funnel.get("total")).intValue(), "A, B, C et G restent comptés");
 		assertEquals(0, new BigDecimal("10.0").compareTo((BigDecimal) funnel.get("tat_avg_days")));
 	}
 
@@ -134,7 +140,7 @@ class DurationsFrom2024Test {
 	}
 
 	@Test
-	void leRapportPdfIgnoreLesDatesAnterieuresA2024() {
+	void leRapportPdfIgnoreLesDatesHorsPlage() {
 		List<Map<String, Object>> rows = reports.tatMedianDaysByType(period(), null);
 		assertEquals(1, rows.size());
 		assertEquals(10.0, dbl(rows.get(0).get("median_days")));
@@ -150,12 +156,12 @@ class DurationsFrom2024Test {
 	}
 
 	@Test
-	void leDelaiAuLaboratoireEtLAcheminementIgnorentB() {
+	void leDelaiAuLaboratoireEtLAcheminementIgnorentBEtG() {
 		Map<String, Object> lab = dashboard.slowestLabs(period(), 5, 1).get(0);
 		assertEquals(1, ((Number) lab.get("total")).intValue());
 		assertEquals(4.0, dbl(lab.get("avg_tat_days")));
 		Map<String, Object> circuit = dashboard.circuits(period()).get(0);
-		assertEquals(3, ((Number) circuit.get("collected")).intValue());
+		assertEquals(4, ((Number) circuit.get("collected")).intValue());
 		assertEquals(1.0, dbl(circuit.get("median_transport_days")));
 	}
 
@@ -163,13 +169,13 @@ class DurationsFrom2024Test {
 	void leTatDeLaListeEstVidePourLesEchantillonsExclus() {
 		Map<Integer, Map<String, Object>> rows = new java.util.HashMap<>();
 		for (Map<String, Object> r : jdbc.queryForList("SELECT s.id, " + TatSql.SAMPLE_DAYS + " AS tat, NOT "
-				+ TatSql.DATES_FROM_2024 + " AS excluded FROM sample s "
+				+ TatSql.DATES_IN_RANGE + " AS excluded FROM sample s "
 				+ "JOIN sample_status ss2 ON ss2.id = s.sample_status_id", Map.of())) {
 			rows.put(((Number) r.get("id")).intValue(), r);
 		}
 		assertEquals(10, ((Number) rows.get(sampleA).get("tat")).intValue());
 		assertEquals(Boolean.FALSE, rows.get(sampleA).get("excluded"));
-		for (int excluded : new int[] { sampleB, sampleC, sampleD }) {
+		for (int excluded : new int[] { sampleB, sampleC, sampleD, sampleG }) {
 			assertNull(rows.get(excluded).get("tat"));
 			assertEquals(Boolean.TRUE, rows.get(excluded).get("excluded"));
 		}
@@ -186,9 +192,27 @@ class DurationsFrom2024Test {
 			String xml = net.sf.jasperreports.engine.JasperExportManager
 					.exportReportToXml(new ReportServiceImpl().fill(new org.itech.labSampleTracker.dto.ReportItem(), report))
 					.replace('\u00a0', ' ');
-			assertTrue(xml.contains("Délais calculés hors échantillons dont une date d'étape précède le 1er janvier 2024."),
+			assertTrue(xml.contains("Délais calculés hors échantillons dont une date d'étape précède le 1er janvier 2024 ou est dans le futur."),
 					report);
 		}
+	}
+
+	@Test
+	void uneDateDansLeFuturSortDesDureesEtLEchantillonResteCompte() {
+		Map<String, Object> g = jdbc.queryForMap("SELECT " + TatSql.SAMPLE_DAYS + " AS tat, " + TatSql.DAYS
+				+ " AS days, NOT " + TatSql.DATES_IN_RANGE + " AS excluded FROM sample s "
+				+ "JOIN sample_status ss2 ON ss2.id = s.sample_status_id WHERE s.id = " + sampleG, Map.of());
+		assertNull(g.get("tat"));
+		assertNull(g.get("days"));
+		assertEquals(Boolean.TRUE, g.get("excluded"));
+		Map<String, Object> a = jdbc.queryForMap("SELECT " + TatSql.DAYS + " AS days, NOT " + TatSql.DATES_IN_RANGE
+				+ " AS excluded FROM sample s WHERE s.id = " + sampleA, Map.of());
+		assertEquals(10.0, dbl(a.get("days")));
+		assertEquals(Boolean.FALSE, a.get("excluded"));
+		// G reste dans les volumes : collecté dans la période, comme A.
+		Map<String, Object> funnel = dashboard.funnel(period());
+		assertEquals(4, ((Number) funnel.get("total")).intValue());
+		assertEquals(0, new BigDecimal("10.0").compareTo((BigDecimal) funnel.get("tat_avg_days")));
 	}
 
 	@Test

@@ -27,7 +27,7 @@ public interface AppUserService {
 	org.springframework.data.domain.Page<Map<String, Object>> findUsersAdvanced(
 			org.springframework.data.domain.Pageable pageable,
 			String searchText, List<String> roles, boolean rolesActive,
-			Boolean activeFlag, Boolean lockedFlag,
+			String status,
 			Integer regionId, Integer districtId, Integer labId);
 
 	AppUser create(AppUser d, boolean mustCryptPassword);

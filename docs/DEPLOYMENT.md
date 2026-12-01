@@ -1,4 +1,4 @@
-# Runbook de déploiement — LSTracker Web
+# Runbook de déploiement de LSTracker Web
 
 > Workflow simplifié : à chaque release tag `v*`, GitHub Actions build l'image Docker **et** un bundle de déploiement attaché à la GitHub Release. Sur le serveur, un ops télécharge ce bundle (un seul fichier) et lance la stack. Pas de clone git, pas de code source, pas de Maven.
 
@@ -7,10 +7,10 @@
 1. [Vue d'ensemble](#vue-densemble)
 2. [Prérequis serveur (une seule fois)](#prérequis-serveur-une-seule-fois)
 3. [Récupérer le bundle de release](#récupérer-le-bundle-de-release)
-4. [Phase 1 — Déploiement DEMO](#phase-1--déploiement-demo)
-5. [Phase 2 — Validation DEMO](#phase-2--validation-demo)
-6. [Phase 3 — Déploiement PROD](#phase-3--déploiement-prod)
-7. [Phase 4 — Validation PROD](#phase-4--validation-prod)
+4. [Phase 1 : déploiement DEMO](#phase-1--déploiement-demo)
+5. [Phase 2 : validation DEMO](#phase-2--validation-demo)
+6. [Phase 3 : déploiement PROD](#phase-3--déploiement-prod)
+7. [Phase 4 : validation PROD](#phase-4--validation-prod)
 8. [Migration de la production : liste de contrôle](#migration-de-la-production--liste-de-contrôle)
 9. [Rollback](#rollback)
 10. [Checklist condensée](#checklist-condensée)
@@ -112,7 +112,7 @@ Le dossier contient tout : composes, `.env.example`, configs nginx, scripts ops,
 
 ---
 
-## Phase 1 — Déploiement DEMO
+## Phase 1 : déploiement DEMO
 
 ### 1.1 Préparer `.env.demo`
 
@@ -136,7 +136,7 @@ chmod 600 .env.demo
 
 ### 1.2 Démarrer DEMO
 
-**Sans nginx (phase de validation initiale)** — l'app sera accessible directement sur le port 9201 :
+**Sans nginx (phase de validation initiale)** : l'app sera accessible directement sur le port 9201 :
 
 ```bash
 docker compose --env-file .env.demo \
@@ -149,7 +149,7 @@ docker logs lst_demo_app -f --tail 50
 # Attendre "Started LabSampleTrackerApplication" puis Ctrl+C
 ```
 
-**Avec nginx** (recommandé une fois nginx en place — cf. [NGINX.md](NGINX.md)) :
+**Avec nginx** (recommandé une fois nginx en place, cf. [NGINX.md](NGINX.md)) :
 
 ```bash
 docker compose --env-file .env.demo \
@@ -175,7 +175,7 @@ docker exec lst_demo_db psql -U appuser -d sample_tracker_demo \
 
 ---
 
-## Phase 2 — Validation DEMO
+## Phase 2 : validation DEMO
 
 > **Bloque ici jusqu'à ce que la demo soit jugée stable.** N'enchaîne PAS sur la prod sans cette validation.
 
@@ -212,7 +212,7 @@ Si rien d'anormal → passer à la **Phase 3**.
 
 ---
 
-## Phase 3 — Déploiement PROD
+## Phase 3 : déploiement PROD
 
 > **Prérequis :** Phase 2 validée. Idéalement nginx déjà en place (cf. [NGINX.md](NGINX.md), section migration apache2).
 
@@ -284,7 +284,7 @@ docker exec lst_prod_db psql -U appuser -d sample_tracker_prod \
 
 ---
 
-## Phase 4 — Validation PROD
+## Phase 4 : validation PROD
 
 ### 4.1 Smoke test
 
@@ -315,7 +315,7 @@ Configurer un uptime monitor sur `https://lstracker.org/` (UptimeRobot, Healthch
 
 ## Mise à jour vers une nouvelle version
 
-C'est là où le workflow bundle brille — pas besoin de modifier le compose, juste de **télécharger le nouveau bundle** et appliquer.
+C'est là où le workflow bundle brille : pas besoin de modifier le compose, juste de **télécharger le nouveau bundle** et appliquer.
 
 ```bash
 NEW_VERSION=2.3.0
@@ -382,6 +382,13 @@ Tu peux supprimer les anciens dossiers `lstracker-deploy-X.Y.Z` après quelques 
      ```
 
      Les changesets annoncés dans le `CHANGELOG.md` de la version figurent en tête, avec `exectype = EXECUTED` et la date du jour.
+   - [ ] Les uuid des échantillons sont uniques (2.2.4 et suivantes) :
+
+     ```sql
+     SELECT * FROM sample_tracker.sample_uuid_duplicates;
+     ```
+
+     La requête ne renvoie aucune ligne et le changeset `013-sample-uuid-unique` figure dans `databasechangelog`. Sinon, le journal de démarrage porte l'avertissement « uuid d'échantillon portés par plusieurs échantillons » : la contrainte d'unicité n'est pas posée et le mobile risque de confondre ces échantillons. Les doublons se traitent à la main (un uuid par échantillon, `gen_random_uuid()::text` pour celui qu'on change), puis l'application est redémarrée : la contrainte se pose alors d'elle-même.
    - [ ] `curl -fsS http://127.0.0.1:9200/actuator/health` renvoie `UP`.
 
 3. **Correction des dates, seulement après validation de la DAP.**

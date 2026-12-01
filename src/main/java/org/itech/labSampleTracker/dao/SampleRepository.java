@@ -253,8 +253,8 @@ public interface SampleRepository extends JpaRepository<Sample, Integer>, JpaSpe
 			+ "    COALESCE(s.result_collection_date, s.collection_date), "
 			+ "    COALESCE(s.result_delivery_date, s.collection_date)"
 			+ "))) / 86400) AS INT) AS days_since_last_movement, "
-			// Échantillon exclu des durées (date d'étape antérieure à 2024) : pas de TAT.
-			+ "NOT " + TatSql.DATES_FROM_2024 + " AS durations_excluded "
+			// Échantillon exclu des durées (date d'étape avant 2024 ou dans le futur) : pas de TAT.
+			+ "NOT " + TatSql.DATES_IN_RANGE + " AS durations_excluded "
 			+ "FROM sample s "
 			+ "JOIN sample_type st ON st.id = s.sample_type_id "
 			+ "JOIN sample_status ss2 ON ss2.id = s.sample_status_id "

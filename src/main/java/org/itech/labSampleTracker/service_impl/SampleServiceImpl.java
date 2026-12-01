@@ -1168,12 +1168,12 @@ public class SampleServiceImpl implements SampleService {
 				+ "srt.rejection_type rejection_type,  to_char(s.result_reported_date,'dd/MM/yyyy HH24:MI') result_reported_date,   "// 23
 				+ "to_char(COALESCE(s.pickup_date, sr.sample_retrieve_date),'dd/MM/yyyy HH24:MI') pickup_date, "// 24
 				+ " COALESCE(sn.label, s.sample_nature) AS sample_nature, "
-				// Durées par étape : vides si une date d'étape précède 2024 (TatSql).
-				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date) - COALESCE(s.pickup_date,s.collection_date)) AS INTEGER) END, "
-				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date) - COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date)) AS INTEGER) END, "
-				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.result_reported_date, s.analysis_released_date, now()) - COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date)) AS INTEGER) END, "
-				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.result_collection_date, now()) - COALESCE(s.result_reported_date, s.analysis_released_date)) AS INTEGER) END, "
-				+ "CASE WHEN " + TatSql.DATES_FROM_2024 + " THEN CAST(DATE_PART('DAY', COALESCE(s.result_delivery_date) - COALESCE(s.result_collection_date)) AS INTEGER) END, "
+				// Durées par étape : vides si une date d'étape est hors plage (TatSql).
+				+ "CASE WHEN " + TatSql.DATES_IN_RANGE + " THEN CAST(DATE_PART('DAY', COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date) - COALESCE(s.pickup_date,s.collection_date)) AS INTEGER) END, "
+				+ "CASE WHEN " + TatSql.DATES_IN_RANGE + " THEN CAST(DATE_PART('DAY', COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date) - COALESCE(s.deliver_at_lab_date, s.deliver_at_hub_date)) AS INTEGER) END, "
+				+ "CASE WHEN " + TatSql.DATES_IN_RANGE + " THEN CAST(DATE_PART('DAY', COALESCE(s.result_reported_date, s.analysis_released_date, now()) - COALESCE(s.accepted_at_lab_date, s.accepted_at_hub_date)) AS INTEGER) END, "
+				+ "CASE WHEN " + TatSql.DATES_IN_RANGE + " THEN CAST(DATE_PART('DAY', COALESCE(s.result_collection_date, now()) - COALESCE(s.result_reported_date, s.analysis_released_date)) AS INTEGER) END, "
+				+ "CASE WHEN " + TatSql.DATES_IN_RANGE + " THEN CAST(DATE_PART('DAY', COALESCE(s.result_delivery_date) - COALESCE(s.result_collection_date)) AS INTEGER) END, "
 				// Délai global = TAT canonique (collecte → livraison du résultat), cf. TatSql.
 				+ "CAST(FLOOR(" + TatSql.DAYS + ") AS INTEGER) "
 				+ "FROM sample s JOIN sample_type st ON st.id = s.sample_type_id  "

@@ -138,6 +138,8 @@ public class LoginAttemptListener {
 				return; // already locked
 			}
 			user.setIsLocked(true);
+			user.setLockedAt(new java.util.Date());
+			user.setLockReason(org.itech.labSampleTracker.enums.UserStatus.LOCKED_BY_LOGIN_ATTEMPTS);
 			user.setLastUpdatedAt(new java.util.Date());
 			appUserService.update(user, false);
 			log.warn("Account '{}' locked after {} failed login attempts", username, MAX_ATTEMPTS);

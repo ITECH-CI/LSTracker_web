@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+	xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.1.xsd">
+
+	<!--
+		Verrouillage d'un compte : date et cause, affichées dans la liste et la
+		fiche des utilisateurs. LOGIN_ATTEMPTS : bloqué après 5 échecs de
+		connexion consécutifs ; ADMIN : verrouillé par un administrateur. Les
+		comptes déjà verrouillés n'ont ni date ni cause connues.
+	-->
+	<changeSet id="014-user-lock-info" author="lstracker">
+		<addColumn tableName="app_user">
+			<column name="locked_at" type="TIMESTAMP" />
+			<column name="lock_reason" type="VARCHAR(20)" />
+		</addColumn>
+	</changeSet>
+
+</databaseChangeLog>

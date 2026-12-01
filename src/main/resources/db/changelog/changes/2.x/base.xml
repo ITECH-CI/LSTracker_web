@@ -46,6 +46,8 @@
 		relativeToChangelogFile="true" />
 	<include file="./add_sample_uuid_constraint.xml"
 		relativeToChangelogFile="true" />
+	<include file="./add_user_lock_info.xml"
+		relativeToChangelogFile="true" />
 
 
 
