@@ -53,8 +53,19 @@ public class Sample implements Serializable {
 	@Column(name = "version", nullable = false)
 	private Long version;
 
-	@Column(name = "uuid", nullable = true)
+	/**
+	 * Identifiant stable de l'échantillon, partagé avec le mobile (suivi des
+	 * envois, refus et conflits). Attribué à la création s'il n'est pas fourni.
+	 */
+	@Column(name = "uuid", nullable = false)
 	private String uuid;
+
+	@jakarta.persistence.PrePersist
+	void assignUuid() {
+		if (uuid == null || uuid.isBlank()) {
+			uuid = java.util.UUID.randomUUID().toString();
+		}
+	}
 
 	@Column(name = "sample_type_id", nullable = false)
 	private Integer sampleTypeId;

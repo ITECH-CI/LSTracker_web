@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+	xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.1.xsd">
+
+	<!--
+		uuid stable de chaque échantillon : le mobile suit ses échantillons, leurs
+		refus et leurs conflits par uuid. Les échantillons qui n'en avaient pas
+		en recevaient un nouveau à chaque récupération ; ils en reçoivent un ici,
+		une fois pour toutes (gen_random_uuid, natif depuis PostgreSQL 13), et la
+		colonne prend cette valeur par défaut.
+
+		La vue sample_uuid_duplicates liste les uuid portés par plusieurs
+		échantillons. Le changeset suivant (NOT NULL et index unique) ne
+		s'applique qu'en l'absence de doublon : sinon il est ignoré, sans être
+		marqué comme appliqué, et sera retenté au démarrage suivant, une fois les
+		doublons traités. Rien n'est forcé.
+	-->
+	<changeSet id="012-sample-uuid" author="lstracker">
+		<preConditions onFail="HALT"
+			onFailMessage="PostgreSQL 13 ou plus est requis (gen_random_uuid) pour attribuer les uuid des échantillons.">
+			<sqlCheck expectedResult="1">
+				SELECT CASE WHEN current_setting('server_version_num')::int &gt;= 130000 THEN 1 ELSE 0 END
+			</sqlCheck>
+		</preConditions>
+		<sql>
+			UPDATE sample SET uuid = gen_random_uuid()::text
+			WHERE uuid IS NULL OR TRIM(uuid) = '';
+		</sql>
+		<!-- Toute insertion qui ne passe pas par l'application (scripts) en reçoit un aussi. -->
+		<addDefaultValue tableName="sample" columnName="uuid" columnDataType="varchar(255)"
+			defaultValueComputed="gen_random_uuid()::text" />
+		<createView viewName="sample_uuid_duplicates">
+			SELECT uuid, COUNT(*) AS sample_count, STRING_AGG(id::text, ', ' ORDER BY id) AS sample_ids
+			FROM sample
+			GROUP BY uuid
+			HAVING COUNT(*) &gt; 1
+		</createView>
+	</changeSet>
+
+	<changeSet id="013-sample-uuid-unique" author="lstracker">
+		<preConditions onFail="CONTINUE"
+			onFailMessage="Des échantillons partagent un même uuid (vue sample_uuid_duplicates) : contrainte NOT NULL et index unique non posés, nouvel essai au prochain démarrage.">
+			<sqlCheck expectedResult="0">
+				SELECT COUNT(*) FROM sample_uuid_duplicates
+			</sqlCheck>
+		</preConditions>
+		<addNotNullConstraint tableName="sample" columnName="uuid" columnDataType="varchar(255)" />
+		<createIndex tableName="sample" indexName="uk_sample_uuid" unique="true">
+			<column name="uuid" />
+		</createIndex>
+	</changeSet>
+
+</databaseChangeLog>

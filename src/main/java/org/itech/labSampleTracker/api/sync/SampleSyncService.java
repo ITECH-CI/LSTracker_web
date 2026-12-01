@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.ObjectUtils;
@@ -535,10 +534,9 @@ public class SampleSyncService {
 				statusCode = sampleStatus.getStatus();
 		}
 
+		// uuid stable, attribué à la création (Sample.assignUuid) : il n'est
+		// jamais généré ici, sinon il changerait à chaque récupération.
 		String uuid = s.getUuid();
-		if (uuid == null) {
-			uuid = UUID.randomUUID().toString();
-		}
 		Long rejectionType = null;
 		String rejectionComment = null;
 		Date rejectionDate = null;
