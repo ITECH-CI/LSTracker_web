@@ -361,9 +361,19 @@ public class TrackingController extends BaseController {
 			}
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
-			applyStatus(sample, status);
-			sample.setDeliverAtLabDate(new Date());
-			sample.setLabId(collectedSample.getLabId());
+			// Dépôt figé une fois l'échantillon réceptionné par le laboratoire
+			// (même règle que la synchronisation) : le serveur garde sa date et
+			// son labo de dépôt ; l'écart est journalisé, sans refus.
+			String current = sample.getSampleStatusId() == null ? null
+					: sampleStatusService.getOne(sample.getSampleStatusId()).getStatus();
+			if (SampleTransitionPolicy.receivedAtLab(current, sample.getAcceptedAtLabDate())) {
+				log.info("api/tracker dépôt figé (échantillon {}) : déjà réceptionné ({}), labo demandé {}",
+						sample.getId(), current, collectedSample.getLabId());
+			} else {
+				applyStatus(sample, status);
+				sample.setDeliverAtLabDate(new Date());
+				sample.setLabId(collectedSample.getLabId());
+			}
 			sample.setLastupdatedAt(new Date());
 			sample.setCollectionEndMileage(collectedSample.getCollectionEndMileage());
 			sample = sampleService.create(sample);

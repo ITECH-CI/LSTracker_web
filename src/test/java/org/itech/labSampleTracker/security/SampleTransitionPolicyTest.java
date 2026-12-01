@@ -158,4 +158,14 @@ class SampleTransitionPolicyTest {
 				SampleTransitionPolicy.refusal(Profile.CONVEYOR, null, EnumSet.of(Step.TRANSFER)).orElseThrow());
 		assertFalse(allowed(Profile.CONSULTATION, Step.TRANSFER));
 	}
+
+	@Test
+	void receptionParLeLaboratoire() {
+		assertTrue(SampleTransitionPolicy.receivedAtLab("ACCEPTED_AT_DISTRICT_LAB", null));
+		assertTrue(SampleTransitionPolicy.receivedAtLab("RESULT_ON_SITE", null));
+		assertTrue(SampleTransitionPolicy.receivedAtLab("RECEIVED_AT_DISTRICT_LAB", T0), "date d'acceptation");
+		assertFalse(SampleTransitionPolicy.receivedAtLab("ACCEPTED_AT_HUB", null), "labo relais : dépôt au labo à suivre");
+		assertFalse(SampleTransitionPolicy.receivedAtLab("RECEIVED_AT_DISTRICT_LAB", null));
+		assertFalse(SampleTransitionPolicy.receivedAtLab(null, null));
+	}
 }

@@ -419,4 +419,42 @@ class TransitionControlIntegrationTest {
 				.andReturn();
 		assertEquals("ACCEPTED_AT_DISTRICT_LAB", status(uuid));
 	}
+
+	@Test
+	void ancienneApiDepotFigeApresReception() throws Exception {
+		String uuid = UUID.randomUUID().toString();
+		Map<String, Object> received = collected(uuid);
+		apply(Transition.DEPOT, received);
+		apply(Transition.ACCEPTATION, received);
+		push("administrateur", List.of(received));
+		Map<String, Object> before = jdbc.queryForMap("SELECT id, deliver_at_lab_date, reference_lab_id FROM sample "
+				+ "WHERE uuid = :u", Map.of("u", uuid));
+		int otherLab = id("INSERT INTO lab (lab_name, lab_type, district_id, created_at) VALUES ('Autre labo', "
+				+ "'DISTRICT', (SELECT min(id) FROM district), now()) RETURNING id");
+
+		mvc.perform(post("/api/tracker/deliver_sample_at_lab").with(user(userDetails.loadUserByUsername("convoyeur")))
+				.with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"sampleId\":" + before.get("id")
+						+ ",\"labId\":" + otherLab + ",\"collectionEndMileage\":7}"))
+				.andReturn();
+		Map<String, Object> after = jdbc.queryForMap("SELECT deliver_at_lab_date, reference_lab_id, "
+				+ "collection_end_mileage FROM sample WHERE uuid = :u", Map.of("u", uuid));
+		assertEquals("ACCEPTED_AT_DISTRICT_LAB", status(uuid));
+		assertEquals(before.get("deliver_at_lab_date"), after.get("deliver_at_lab_date"), "date de dépôt gardée");
+		assertEquals(before.get("reference_lab_id"), after.get("reference_lab_id"), "labo de dépôt gardé");
+		assertEquals(7, after.get("collection_end_mileage"), "le reste est appliqué");
+	}
+
+	@Test
+	void apresLAcceptationAuLaboRelaisLeDepotAuLaboResteOuvert() throws Exception {
+		String uuid = UUID.randomUUID().toString();
+		Map<String, Object> item = collected(uuid);
+		push("convoyeur", List.of(item));
+		jdbc.update("UPDATE sample SET sample_status_id = (SELECT id FROM sample_status WHERE status = 'ACCEPTED_AT_HUB'), "
+				+ "accepted_at_hub_date = now() - interval '3 hours' WHERE uuid = :u", Map.of("u", uuid));
+		item.put("sample_status", "ACCEPTED_AT_HUB");
+		apply(Transition.DEPOT, item);
+		JsonNode r = push("convoyeur", List.of(item));
+		assertEquals(1, r.get("mapped").size(), r.toString());
+		assertEquals("RECEIVED_AT_DISTRICT_LAB", status(uuid));
+	}
 }

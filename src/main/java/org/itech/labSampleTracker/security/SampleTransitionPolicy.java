@@ -134,6 +134,15 @@ public final class SampleTransitionPolicy {
 		};
 	}
 
+	/**
+	 * Réceptionné par le laboratoire : accepté au labo, ou à un statut
+	 * postérieur. L'acceptation au labo relais n'en est pas une : le dépôt au
+	 * labo suit. Le dépôt est alors figé.
+	 */
+	public static boolean receivedAtLab(String status, Date acceptedAtLab) {
+		return acceptedAtLab != null || rank(status) >= 4;
+	}
+
 	/** Le statut demandé ramènerait l'échantillon à une étape antérieure à celle du serveur. */
 	public static boolean goesBack(String serverStatus, String requestedStatus) {
 		int server = rank(serverStatus);
@@ -174,10 +183,9 @@ public final class SampleTransitionPolicy {
 			Date collection, Date pickup, Long fromSite, Date delivered, Long deliveredLab, Date resultCollection,
 			Date resultDelivery) {
 
-		/** Réceptionné par le laboratoire : accepté, ou à un statut postérieur. */
+		/** Réceptionné par le laboratoire (cf. {@link SampleTransitionPolicy#receivedAtLab}). */
 		boolean received() {
-			Step step = Step.ofStatus(status);
-			return accepted != null || (step != null && step != Step.COLLECTION && step != Step.DEPOSIT);
+			return receivedAtLab(status, accepted);
 		}
 	}
 
