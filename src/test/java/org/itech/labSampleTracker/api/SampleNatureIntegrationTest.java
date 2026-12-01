@@ -103,7 +103,7 @@ class SampleNatureIntegrationTest {
 
 	private JsonNode metaFull() throws Exception {
 		String body = mvc.perform(get("/api_v2/meta/full").header("Authorization", "Bearer " + adminToken()))
-				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		return JSON.readTree(body);
 	}
 
@@ -187,7 +187,7 @@ class SampleNatureIntegrationTest {
 		assertTrue(status == 404 || status == 405, "statut " + status);
 
 		String page = mvc.perform(get("/samplenature").with(as("admin"))).andExpect(status().isOk()).andReturn()
-				.getResponse().getContentAsString();
+				.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		assertTrue(page.contains("Urine") && page.contains("Désactivée"));
 	}
 
@@ -216,20 +216,20 @@ class SampleNatureIntegrationTest {
 
 		String list = mvc.perform(get("/sample/data").with(as("admin")).param("length", "200")
 				.param("sample_nature", String.valueOf(plasma))).andExpect(status().isOk()).andReturn().getResponse()
-				.getContentAsString();
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		assertTrue(list.contains("P-LIST-PLASMA"));
 		assertFalse(list.contains("P-LIST-DBS"));
 		assertTrue(list.contains("\"sample_nature\":\"Plasma\""), "libellé du référentiel");
 
 		String all = mvc.perform(get("/sample/data").with(as("admin")).param("length", "200")
 				.param("search_text", "P-LIST-INCONNUE")).andExpect(status().isOk()).andReturn().getResponse()
-				.getContentAsString();
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		assertTrue(all.contains("\"sample_nature\":\"Liquide pleural\""), "texte non reconnu affiché tel quel");
 
 		DateTimeFormatter f = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 		String csv = mvc.perform(get("/sample/csv").with(as("admin")).param("sample_nature", String.valueOf(plasma))
 				.param("start", LocalDate.now().minusDays(2).format(f)).param("end", LocalDate.now().format(f)))
-				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		assertTrue(csv.contains("P-LIST-PLASMA"), csv);
 		assertFalse(csv.contains("P-LIST-DBS"));
 		assertTrue(csv.contains("Plasma"));
@@ -242,7 +242,7 @@ class SampleNatureIntegrationTest {
 		DateTimeFormatter f = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 		String csv = mvc.perform(get("/sample/csv").with(as("admin")).param("patient_identifier", "EXPORT-CHERCHE")
 				.param("start", LocalDate.now().minusDays(2).format(f)).param("end", LocalDate.now().format(f)))
-				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		assertTrue(csv.contains("P-EXPORT-CHERCHE"), csv);
 		assertFalse(csv.contains("P-EXPORT-AUTRE"));
 	}
@@ -250,7 +250,7 @@ class SampleNatureIntegrationTest {
 	@Test
 	void laListeProposeLeReferentielCommeFiltre() throws Exception {
 		String page = mvc.perform(get("/sample").with(as("admin"))).andExpect(status().isOk()).andReturn()
-				.getResponse().getContentAsString();
+				.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		int start = page.indexOf("id=\"select_nature\"");
 		String select = page.substring(start, page.indexOf("</select>", start));
 		assertTrue(select.contains("value=\"" + natureId("SANG TOTAL") + "\""));

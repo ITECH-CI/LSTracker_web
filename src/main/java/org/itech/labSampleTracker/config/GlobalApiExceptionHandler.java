@@ -119,6 +119,13 @@ public class GlobalApiExceptionHandler {
 		return build(HttpStatus.UNAUTHORIZED, "Authentification requise", req);
 	}
 
+	/** Étape refusée au profil du compte : message explicite (ancienne API). */
+	@ExceptionHandler(org.itech.labSampleTracker.security.TransitionNotAllowedException.class)
+	public ResponseEntity<ErrorMessage> handleTransitionNotAllowed(
+			org.itech.labSampleTracker.security.TransitionNotAllowedException ex, HttpServletRequest req) {
+		return build(HttpStatus.FORBIDDEN, ex.getMessage(), req);
+	}
+
 	@ExceptionHandler(AccessDeniedException.class)
 	public ResponseEntity<ErrorMessage> handleAccessDenied(AccessDeniedException ex, HttpServletRequest req) {
 		log.warn("AccessDenied on {} {} : {}", req.getMethod(), req.getRequestURI(), ex.getMessage());

@@ -44,7 +44,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.itech.labSampleTracker.entities.AppUser;
+import org.itech.labSampleTracker.security.SampleTransitionPolicy;
 import org.itech.labSampleTracker.security.SampleWrite;
+import org.itech.labSampleTracker.security.TransitionNotAllowedException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -102,6 +105,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/collect_sample_on_site")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> collectSampleAtFacility(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.COLLECTION);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		Site requester = siteService.getOne(collectedSample.getSiteId());
 		if (ObjectUtils.isEmpty(requester)) {
@@ -169,6 +173,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/deliver_sample_at_hub")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> deliverSampleAtHub(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.DEPOSIT);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
@@ -225,6 +230,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/accept_sample_at_hub")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> acceptSampleAtHub(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.ACCEPTANCE);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
@@ -247,6 +253,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/reject_sample")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> rejectSample(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.REJECTION);
 		try {
 			// get the sample
 			Sample sample = sampleService.getOne(collectedSample.getSampleId());
@@ -273,6 +280,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/collect_sample_at_hub")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> collectSampleAtHub(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.COLLECTION);
 		try {
 			Sample sample = new Sample();
 			SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
@@ -335,6 +343,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/deliver_sample_at_lab")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> deliverSampleAtLab(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.DEPOSIT);
 		try {
 			// get lab
 			Lab lab = labService.getOne(collectedSample.getLabId());
@@ -379,6 +388,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/accept_sample_at_lab")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> acceptSampleAtLab(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.ACCEPTANCE);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get lab status
@@ -414,6 +424,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/collect_result")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> collectResult(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.RESULT_COLLECTION);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
@@ -446,6 +457,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/deliver_result")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> deliverResult(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.RESULT_DELIVERY);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
@@ -479,6 +491,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/analysis_done")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> analysisDone(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.ANALYSIS_DONE);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
@@ -502,6 +515,7 @@ public class TrackingController extends BaseController {
 	@PostMapping("/analysis_failed")
 	@SampleWrite
 	public ResponseEntity<SampleCollectedDTO> analysisFailed(@jakarta.validation.Valid @RequestBody SampleCollectedDTO collectedSample) {
+		requireStep(SampleTransitionPolicy.Step.ANALYSIS_FAILED);
 		SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
 		try {
 			// get the sample
@@ -522,6 +536,7 @@ public class TrackingController extends BaseController {
 	@PostMapping(value = "delete_sample/{sampleId}", produces = "application/json")
 	@SampleWrite
 	public ResponseEntity<Boolean> deleteSample(@PathVariable Integer sampleId) {
+		requireStep(SampleTransitionPolicy.Step.COLLECTION);
 		Sample sampleToDelete = sampleService.getOne(sampleId);
 		if (ObjectUtils.isNotEmpty(sampleToDelete)) {
 			SampleStatus sampleStatus = sampleStatusService.findByStatus(ESampleStatus.ON_TRANSIT.name());
@@ -644,4 +659,18 @@ public class TrackingController extends BaseController {
 		return new ResponseEntity<Map<String, Object>>(sampleCount, HttpStatus.OK);
 	}
 
+
+	/**
+	 * Étape permise au profil du compte connecté (rôle ou type), sinon refus
+	 * explicite (403) et journalisé, cf. SampleTransitionPolicy.
+	 */
+	private void requireStep(SampleTransitionPolicy.Step step) {
+		AppUser user = accountService.findUserById(this.getCurrentUserId()).orElse(null);
+		SampleTransitionPolicy.Profile profile = SampleTransitionPolicy.profileOf(user);
+		SampleTransitionPolicy.refusal(profile, null, java.util.EnumSet.of(step)).ifPresent(message -> {
+			log.warn("api/tracker refusé (user={}, profil={}, étape={}) : {}",
+					user != null ? user.getLogin() : null, profile, step, message);
+			throw new TransitionNotAllowedException(message);
+		});
+	}
 }

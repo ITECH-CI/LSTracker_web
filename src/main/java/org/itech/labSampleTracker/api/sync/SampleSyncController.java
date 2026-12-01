@@ -45,9 +45,7 @@ public class SampleSyncController {
 		log.info("POST /api_v2/sync/samples/push by user={} with {} item(s)",
 				principal != null ? principal.getName() : "anonymous", incoming);
 		AppUser user = principal != null ? appUserService.findUserByLogin(principal.getName()) : null;
-		final List<SamplePushResponse.MappedId> mapped = service
-				.upsertFromMobile(req != null ? req.getSamples() : List.of(), user);
-		return new SamplePushResponse(mapped);
+		return service.upsertFromMobile(req != null ? req.getSamples() : List.of(), user);
 	}
 
 	@GetMapping("/pull")

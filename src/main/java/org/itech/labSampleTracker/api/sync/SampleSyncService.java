@@ -23,6 +23,7 @@ import org.itech.labSampleTracker.entities.SampleRejection;
 import org.itech.labSampleTracker.entities.SampleRetrieving;
 import org.itech.labSampleTracker.entities.SampleStatus;
 import org.itech.labSampleTracker.entities.SampleType;
+import org.itech.labSampleTracker.security.SampleTransitionPolicy;
 import org.itech.labSampleTracker.entities.Site;
 import org.itech.labSampleTracker.enums.UserType;
 import org.itech.labSampleTracker.helper.DateUtils;
@@ -64,14 +65,17 @@ public class SampleSyncService {
 	private UserScopeRepository userScopeRepo;
 
 	@Transactional
-	public List<SamplePushResponse.MappedId> upsertFromMobile(List<SampleUpsertItem> items, AppUser user) {
+	public SamplePushResponse upsertFromMobile(List<SampleUpsertItem> items, AppUser user) {
+		final SamplePushResponse response = new SamplePushResponse();
 		if (items == null || items.isEmpty()) {
 			log.info("sync.push received empty batch");
-			return List.of();
+			return response;
 		}
 		final int total = items.size();
 		log.info("sync.push starting batch of {} item(s)", total);
-		final List<SamplePushResponse.MappedId> mapped = new ArrayList<>();
+		final List<SamplePushResponse.MappedId> mapped = response.getMapped();
+		// Étapes permises selon le profil (rôle ou type du compte).
+		final SampleTransitionPolicy.Profile profile = SampleTransitionPolicy.profileOf(user);
 		int skippedNoUuid = 0;
 		int created = 0;
 		int updated = 0;
@@ -91,6 +95,19 @@ public class SampleSyncService {
 
 			Sample s = resolveExisting(it);
 			boolean isNew = (s == null);
+
+			// Contrôle des étapes avant toute écriture : un refus ne touche ni
+			// l'échantillon ni le reste du lot.
+			final SampleTransitionPolicy.Before before = isNew ? null : before(s);
+			final String refusal = SampleTransitionPolicy
+					.refusal(profile, before, SampleTransitionPolicy.stepsOf(before, requested(it))).orElse(null);
+			if (refusal != null) {
+				response.getRejected().add(new SamplePushResponse.Rejected(it.getUuid(),
+						SamplePushResponse.Rejected.TRANSITION_NOT_ALLOWED, refusal));
+				log.warn("sync.push refusé (user={}, profil={}, uuid={}) : {}",
+						user != null ? user.getLogin() : null, profile, it.getUuid(), refusal);
+				continue;
+			}
 			if (isNew) {
 				s = new Sample();
 				s.setUuid(it.getUuid());
@@ -196,6 +213,7 @@ public class SampleSyncService {
 			s.setResultDeliveryDate(DateUtils.parseIsoDateTimeOrNull(it.getResult_delivered_date()));
 			s.setAnalysisCompletedDate(DateUtils.parseIsoDateTimeOrNull(it.getAnalysis_completed_date()));
 			s.setAnalysisReleasedDate(DateUtils.parseIsoDateTimeOrNull(it.getAnalysis_released_date()));
+			keepServerValues(s, before, profile, it);
 
 			// Dates incohérentes (futur, avant la collecte…) : acceptées mais
 			// journalisées, pour ne pas perdre une saisie faite hors ligne ou
@@ -222,7 +240,8 @@ public class SampleSyncService {
 				existingRejection.setRejectionDate(DateUtils.parseIsoDateTimeOrNull(it.getRejection_date()));
 
 				rejectionService.update(existingRejection);
-			} else if (existingRejection != null && !hasRejectionData) {
+			} else if (existingRejection != null && !hasRejectionData && profile.canLaboratory()) {
+				// Un profil sans droit sur le rejet ne l'efface pas (copie périmée).
 				rejectionService.delete(existingRejection.getId());
 			} else if (existingRejection == null && hasRejectionData) {
 				SampleRejection newRejection = new SampleRejection();
@@ -241,9 +260,93 @@ public class SampleSyncService {
 					.build());
 			log.debug("sync.push item processed (uuid={}, id={}, isNew={})", it.getUuid(), s.getId(), isNew);
 		}
-		log.info("sync.push done : total={}, created={}, updated={}, skippedNoUuid={}, mapped={}",
-				total, created, updated, skippedNoUuid, mapped.size());
-		return mapped;
+		log.info("sync.push done : total={}, created={}, updated={}, skippedNoUuid={}, mapped={}, rejected={}",
+				total, created, updated, skippedNoUuid, mapped.size(), response.getRejected().size());
+		return response;
+	}
+
+	/** État de l'échantillon sur le serveur, avant l'application de l'envoi. */
+	private SampleTransitionPolicy.Before before(Sample s) {
+		String status = s.getSampleStatusId() == null ? null
+				: statusRepo.findById(s.getSampleStatusId()).map(SampleStatus::getStatus).orElse(null);
+		SampleRejection rejection = rejectionService.getOneBySampleId(s.getId());
+		SampleRetrieving sr = s.getSampleRetrievingId() == null ? null
+				: retrievingService.getOne(s.getSampleRetrievingId());
+		return new SampleTransitionPolicy.Before(status, s.getAcceptedAtLabDate(), s.getLabNumber(),
+				s.getAnalysisCompletedDate(), s.getAnalysisReleasedDate(),
+				rejection == null ? null : rejection.getSampleRejectionTypeId(),
+				rejection == null ? null : rejection.getComment(), rejection == null ? null : rejection.getRejectionDate(),
+				s.getCollectionDate(), s.getPickupDate(),
+				s.getRequesterSiteId() != null ? s.getRequesterSiteId()
+						: (sr != null && sr.getSiteId() != null ? sr.getSiteId().longValue() : null),
+				s.getDeliverAtLabDate(), s.getLabId() == null ? null : s.getLabId().longValue(),
+				s.getResultCollectionDate(), s.getResultDeliveryDate());
+	}
+
+	private static SampleTransitionPolicy.Requested requested(SampleUpsertItem it) {
+		return new SampleTransitionPolicy.Requested(nullIfBlank(it.getSample_status()),
+				DateUtils.parseIsoDateTimeOrNull(it.getAccepted_date()), it.getLab_number(),
+				DateUtils.parseIsoDateTimeOrNull(it.getAnalysis_completed_date()),
+				DateUtils.parseIsoDateTimeOrNull(it.getAnalysis_released_date()),
+				it.getRejection_type_id() == null ? null : it.getRejection_type_id().intValue(),
+				it.getRejection_comment(), DateUtils.parseIsoDateTimeOrNull(it.getRejection_date()),
+				DateUtils.parseIsoDateTimeOrNull(it.getCollection_date()),
+				DateUtils.parseIsoDateTimeOrNull(it.getPickup_date()), it.getFrom_site_id(),
+				DateUtils.parseIsoDateTimeOrNull(it.getDelivered_date()), it.getDelivered_lab_id(),
+				DateUtils.parseIsoDateTimeOrNull(it.getResult_collection_date()),
+				DateUtils.parseIsoDateTimeOrNull(it.getResult_delivered_date()));
+	}
+
+	/**
+	 * Champ envoyé vide par un profil sans droit sur l'étape qui l'a renseigné :
+	 * la valeur du serveur est conservée (copie périmée sur le téléphone).
+	 */
+	private void keepServerValues(Sample s, SampleTransitionPolicy.Before before, SampleTransitionPolicy.Profile profile,
+			SampleUpsertItem it) {
+		if (before == null) {
+			return;
+		}
+		boolean kept = false;
+		if (SampleTransitionPolicy.keepsServerValue(profile, true, s.getAcceptedAtLabDate(), before.accepted())) {
+			s.setAcceptedAtLabDate(before.accepted());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, true, s.getLabNumber(), before.labNumber())) {
+			s.setLabNumber(before.labNumber());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, true, s.getAnalysisCompletedDate(),
+				before.analysisCompleted())) {
+			s.setAnalysisCompletedDate(before.analysisCompleted());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, true, s.getAnalysisReleasedDate(),
+				before.analysisReleased())) {
+			s.setAnalysisReleasedDate(before.analysisReleased());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, false, s.getDeliverAtLabDate(), before.delivered())) {
+			s.setDeliverAtLabDate(before.delivered());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, false, s.getResultCollectionDate(),
+				before.resultCollection())) {
+			s.setResultCollectionDate(before.resultCollection());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, false, s.getResultDeliveryDate(),
+				before.resultDelivery())) {
+			s.setResultDeliveryDate(before.resultDelivery());
+			kept = true;
+		}
+		if (SampleTransitionPolicy.keepsServerValue(profile, false, s.getCollectionDate(), before.collection())) {
+			s.setCollectionDate(before.collection());
+			kept = true;
+		}
+		if (kept) {
+			log.info("sync.push valeurs du serveur conservées (profil={}, uuid={}) : champs vides d'une étape non permise",
+					profile, it.getUuid());
+		}
 	}
 
 	@Transactional(readOnly = true)
