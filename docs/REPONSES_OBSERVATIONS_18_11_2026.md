@@ -33,7 +33,7 @@ Une plage de quelques jours a été préférée à « l'année en cours seulemen
 
 Le TAT augmentait pour les dossiers clos dont la date finale n'a jamais été saisie. Ces échantillons n'affichent plus de TAT : la liste montre « - », avec en infobulle la date qui manque. La DAP dispose de la liste de ces échantillons pour décider de leur correction.
 
-Les TAT négatifs visibles sur la capture viennent des années de collecte erronées : ils disparaissent avec la correction des dates (point 2). Le TAT de la liste ne prend plus de couleur, faute de cibles de délai définies : les couleurs reviendront en 2.3.0 avec les cibles fixées par la DAP.
+Les TAT négatifs visibles sur la capture viennent des années de collecte erronées : ils disparaissent avec la correction des dates (point 2). En attendant cette correction, et pour toute date de ce genre qui resterait, la 2.2.4 écarte des délais un échantillon dont une date d'étape précède le 1er janvier 2024 : il reste compté dans les volumes, mais n'entre plus dans le TAT, les durées par étape ni les rapports, et la liste affiche « - » à la place de son TAT. Les infobulles des délais le rappellent : « dates antérieures à 2024 exclues des délais ». Le TAT de la liste ne prend plus de couleur, faute de cibles de délai définies : les couleurs reviendront en 2.3.0 avec les cibles fixées par la DAP.
 
 ## 4. Synchronisation avec OpenELIS
 
@@ -75,7 +75,7 @@ Les TAT négatifs visibles sur la capture viennent des années de collecte erron
 
 **Intégré en 2.2.4, côté web.** La gestion des types d'échantillon se fait désormais en deux volets : l'écran « Nature du bilan » (BI, BS, CV, EID…) et un nouvel écran « Nature du prélèvement » (DBS, sang total, plasma, PSC, crachat, LCR, selles, PV, autre). La liste des échantillons propose un filtre et une colonne « Nature du prélèvement », repris dans l'export. Le serveur met les deux listes à la disposition du mobile.
 
-**Reporté en 2.3.0, côté mobile.** Le mobile garde aujourd'hui ses propres listes, fixes : un type créé sur le web, comme « ROUGEOLE », n'y apparaît pas encore. La lecture des deux listes du serveur par le mobile, pour qu'un type créé sur le web soit proposé à la saisie sans nouvelle version du mobile, est prévue en 2.3.0.
+**Intégré en 2.2.4, côté mobile.** Le mobile ne garde plus ses propres listes fixes : il reprend les deux listes du serveur quand il récupère ses référentiels. Un type créé sur le web, comme « ROUGEOLE », est ainsi proposé à la saisie sans nouvelle version du mobile.
 
 ## 8. Résultats récupérés au laboratoire absents de la liste
 
@@ -85,7 +85,7 @@ Les TAT négatifs visibles sur la capture viennent des années de collecte erron
 
 ## 9. Informations rappelées en lecture seule sur les écrans du mobile
 
-**Reporté en 2.3.0.** Les demandes suivantes portent sur l'affichage du mobile et sont regroupées dans une même évolution :
+**Intégré en 2.2.4.** Les écrans du mobile sont enrichis comme demandé :
 - dépôt au laboratoire et récupération des résultats (convoyeur) : rappel, grisé et non modifiable, du site, du kilométrage d'arrivée au site, de la date de prélèvement et de la date de collecte ; consigne de kilométrage (« Doit être > … km ») mise en évidence par une couleur ;
 - cartes des échantillons : date de collecte dans les listes du laboratoire ; site de collecte dans les cartes « Résultats prêts » ;
 - acceptation et rejet (laboratoire) : rappel, grisé, des dates de prélèvement et de collecte ;
@@ -103,7 +103,10 @@ Le journal d'activité reste réservé aux administrateurs nationaux et au pilot
 | Fenêtre de saisie des dates d'étape (30 jours par défaut, jamais dans le futur ni avant 2024) ; dates anciennes reçues d'un téléphone listées pour vérification | mobile et web |
 | Correction des années de collecte erronées à la migration, après validation par la DAP | base de production |
 | TAT arrêté à la date finale ; pas de TAT pour un dossier clos sans sa date finale ; TAT de la liste sans couleur | web |
+| Dates d'étape antérieures à 2024 exclues de tous les délais (TAT, durées par étape, rapports), l'échantillon restant compté dans les volumes | web |
 | Natures du bilan et du prélèvement : deux écrans d'administration, filtre, colonne et export | web |
+| Natures du bilan et du prélèvement lues dans les listes du serveur : un type créé sur le web est proposé à la saisie (point 7) | mobile |
+| Informations rappelées en lecture seule (site, kilométrage d'arrivée, dates de prélèvement et de collecte), consigne de kilométrage en couleur, site dans les cartes « Résultats prêts », libellés de la validation en lot (point 9) | mobile |
 | Site de collecte et date d'enlèvement renvoyés correctement au mobile | serveur |
 | Listes du mobile alignées sur les nombres des cartes (« Résultats récupérés au laboratoire », « Résultats prêts ») | mobile |
 | Kilométrage parcouru par mois dans les rapports du convoyeur et du district | web |
@@ -116,8 +119,6 @@ Le journal d'activité reste réservé aux administrateurs nationaux et au pilot
 
 | Évolution | Où |
 |---|---|
-| Informations rappelées en lecture seule et consigne de kilométrage mise en évidence (point 9) | mobile |
-| Natures du bilan et du prélèvement lues dans les listes du serveur (point 7) | mobile |
 | Cibles de délai paramétrables, avec retour des couleurs sur le TAT | web |
 | Trois indicateurs du cadre de performance de la DAP : taux de rendu des résultats, taux de résultats rendus dans le délai, taux de rejet | web |
 | Rapports selon les modèles de la DAP, à l'écran, en Excel et en PDF | web |

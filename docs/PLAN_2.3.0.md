@@ -2,12 +2,11 @@
 
 Version qui suit la 2.2.4. Elle apporte le cadre de performance demandé par la DAP (cibles, indicateurs, rapports), le transfert d'échantillons entre laboratoires, et les points relevés sur la 2.2.3 qui n'ont pas été traités en 2.2.4.
 
-La 2.2.4 apporte, et ce plan ne reprend donc pas : la nature du prélèvement comme second référentiel, la fenêtre de saisie des dates d'étape, le contrôle des étapes par profil (un convoyeur n'accepte ni ne rejette), l'arrêt du TAT d'un dossier clos, le kilométrage par mois dans les rapports du convoyeur et du district, plusieurs manuels de procédure, et l'écran de synchronisation OpenELIS expliqué.
+La 2.2.4 apporte, et ce plan ne reprend donc pas : la nature du prélèvement comme second référentiel, lu par le mobile, la fenêtre de saisie des dates d'étape, l'exclusion des délais des dates d'étape antérieures à 2024, les écrans du mobile enrichis (informations rappelées en lecture seule, consigne de kilométrage, site dans les cartes, validation en lot), le contrôle des étapes par profil (un convoyeur n'accepte ni ne rejette), l'arrêt du TAT d'un dossier clos, le kilométrage par mois dans les rapports du convoyeur et du district, plusieurs manuels de procédure, et l'écran de synchronisation OpenELIS expliqué.
 
 Sources :
 - diligences de la DAP du 05/10/2026 (indicateurs, seuils, canevas de rapport) ;
 - `docs/BACKLOG_2.3.0.md` (points relevés sur la 2.2.3, repris en bloc 5) ;
-- `docs/REPONSES_OBSERVATIONS_18_11_2026.md` (observations de la recette de la 2.2.3 reportées en 2.3.0, reprises en bloc 5) ;
 - `docs/DOSSIER_DAP_2.2.3.md` (données à trancher par la DAP, reprises en bloc 6).
 
 Dépôts concernés : `lstracker_web` (Java 17, Spring Boot, Thymeleaf, PostgreSQL, Liquibase) et `lstracker_mobile` (Flutter).
@@ -139,9 +138,9 @@ Critères : un transfert complet (demande, collecte, dépôt, résultat) se suit
 
 ---
 
-## Bloc 5. Points relevés sur la 2.2.3 (≈ 6 à 8 j)
+## Bloc 5. Points relevés sur la 2.2.3 (≈ 4 à 5 j)
 
-Points 5.1 à 5.7 : détail dans `docs/BACKLOG_2.3.0.md`. Points 5.8 à 5.12 : observations de la recette du 18/11/2026, détail dans `docs/REPONSES_OBSERVATIONS_18_11_2026.md`.
+Détail complet dans `docs/BACKLOG_2.3.0.md`.
 
 | N° | Point | Où | Dépend de |
 |---|---|---|---|
@@ -152,11 +151,6 @@ Points 5.1 à 5.7 : détail dans `docs/BACKLOG_2.3.0.md`. Points 5.8 à 5.12 : o
 | 5.5 | Carte « Circuits » : mention « 5 premiers circuits sur M » et accès à la liste complète | web | |
 | 5.6 | Écart entre la liste des échantillons et la ligne de la répartition (2 échantillons pour un superviseur) : identifier la date de référence en cause, aligner la liste sur la répartition, afficher la date de référence utilisée | web | |
 | 5.7 | Remplacer l'appel déprécié `Liquibase.update` dans l'utilitaire de test `PostgresSchema` | tests | |
-| 5.8 | Dépôt au laboratoire et récupération des résultats (convoyeur) : rappel, en lecture seule, du site, du kilométrage d'arrivée au site, des dates de prélèvement et de collecte ; consigne de kilométrage (« Doit être > … km ») mise en évidence | mobile | |
-| 5.9 | Cartes des échantillons : date de collecte dans les listes du laboratoire, site de collecte dans les cartes « Résultats prêts » (le serveur transmet ce site depuis la 2.2.4) | mobile | |
-| 5.10 | Acceptation et rejet (laboratoire) : rappel, en lecture seule, des dates de prélèvement et de collecte | mobile | |
-| 5.11 | Résultats prêts en lot : libellés « réalisation » et « validation » alignés sur le bulletin de résultat d'OpenELIS ; date d'acceptation rappelée en lecture seule | mobile | |
-| 5.12 | Natures du bilan et du prélèvement lues dans le référentiel du serveur (`/api_v2/meta/full`, publié depuis la 2.2.4) au lieu des listes fixes du mobile, pour qu'un type créé sur le web soit proposé à la saisie | mobile | |
 
 ---
 
@@ -216,7 +210,6 @@ Blocs indépendants les uns des autres, sauf :
 - 1, 2 et 3 se font dans cet ordre (cadre de performance) ; la règle de calcul unique du bloc 2 sert ensuite au bloc 4, qui s'y branche pour ne pas compter deux fois un transfert ;
 - 4 côté mobile, 5.3 et 5.4 attendent la publication du contrat d'API du transfert (`docs/API_TRANSFERT.md`), écrit avant les écrans web du bloc 4 ;
 - 4 et 5.6 touchent la liste des échantillons (action « Transférer », date de référence) : 5.6 est fusionné d'abord ;
-- 5.8 à 5.12 se regroupent dans une même version du mobile ;
 - 7, s'il est retenu, après la fusion du bloc 4 ;
 - 8 peut être fusionné dès qu'il est prêt ; 9 vient en dernier.
 
@@ -230,11 +223,11 @@ Ordre de fusion conseillé : 8, 5 et 6, 1 à 3, 4, 7, 9.
 | 2. Trois indicateurs DAP | 2 j |
 | 3. Rapports modèles DAP | 5 à 6 j |
 | 4. Transfert web et mobile | 10 à 12 j |
-| 5. Points relevés sur la 2.2.3 | 6 à 8 j |
+| 5. Points relevés sur la 2.2.3 | 4 à 5 j |
 | 6. Données | 1 à 3 j |
 | 8. Scripts d'installation et de mise à jour | 2 à 3 j |
 | 9. Vérification et documentation | 2 j |
-| **Total sans poste laboratoire** | **≈ 31 à 39 j** |
+| **Total sans poste laboratoire** | **≈ 29 à 36 j** |
 | 7. Poste laboratoire web, si retenu | + 4 à 5 j |
 
 ## Hors champ
