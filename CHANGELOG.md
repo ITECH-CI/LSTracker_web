@@ -1,8 +1,42 @@
-# Changelog — LabSampleTracker (web + backend)
+# Changelog : LabSampleTracker (web + backend)
+
+La version 2.2.4 (2026-12-01) s'accompagne de l'application mobile 2.2.4+11 (build 11), dont le détail figure dans le CHANGELOG du dépôt mobile.
 
 La version 2.2.3 regroupe les trois sections datées du 2026-09-23, du 2026-09-24 et du 2026-11-26. Elle s'accompagne de l'application mobile 2.2.3 (build 10), dont le détail figure dans le CHANGELOG du dépôt mobile.
 
-## 2026-11-26 — Habilitations, filtres et indicateurs du tableau de bord (v2.2.3)
+## 2026-12-01 : Référentiels, contrôle des étapes, fenêtre de saisie et statut des comptes (v2.2.4)
+
+### Corrections
+
+- Synchronisation et ancienne API : un envoi périmé ne fait plus reculer le statut d'un échantillon ; il s'applique sans ramener le statut ni les dates des étapes ultérieures. Le dépôt est figé une fois l'échantillon reçu par le laboratoire.
+- uuid des échantillons : attribué une fois pour toutes aux échantillons qui n'en avaient pas, puis à la création par l'application et par défaut en base. La récupération mobile n'en génère plus un nouveau à chaque appel ; le mobile, qui suit ses échantillons, refus et conflits par uuid, retrouve toujours le même.
+- Récupération mobile : site de la collecte prioritaire sur le site demandeur, date d'enlèvement toujours renvoyée.
+- Durées : un échantillon dont une date d'étape précède le 1er janvier 2024 ou dépasse le lendemain reste compté dans les volumes, mais sort de toutes les durées (TAT du tableau de bord, de la répartition, des rapports et de la liste, durées par étape, délai au laboratoire, acheminement, export). Condition unique `TatSql.DATES_IN_RANGE` ; les infobulles et le pied de page des rapports PDF convoyeur, laboratoire, district et région le mentionnent.
+- TAT de la liste : « - » pour un dossier terminé sans la date de son étape finale, distingué par son infobulle d'un échantillon exclu des durées ; plus de coloration.
+- Formulaires d'utilisateur (création, profil) : message de chaque champ sous le champ et résumé en tête, au lieu de la description technique de l'erreur ; le profil revient au formulaire en cas d'erreur de validation.
+- Identifiant de connexion : une seule règle, de 5 à 20 lettres ou chiffres, à la création comme au profil, avec l'aide affichée sous le champ.
+
+### Évolutions
+
+- Référentiel « Nature du prélèvement » (table `sample_nature`) : reprise des textes existants par correspondance exacte sur le code, écran d'administration (désactivation, pas de suppression) à côté de « Nature du bilan » (ex types d'échantillon, avec ordre d'affichage). Filtre et libellé dans la liste des échantillons et l'export ; export filtré sur l'identifiant patient.
+- `/api_v2/meta/full` transmet `sampleTypes`, `sampleNatures` et `entryWindowDays`, lus par le mobile 2.2.4. Contrat décrit dans `docs/API_REFERENTIELS.md`, rétrocompatible avec les mobiles en service.
+- Contrôle des étapes par profil sur le serveur : étapes de laboratoire refusées aux convoyeurs, étapes de convoyeur refusées au laboratoire, aucune étape pour un compte de consultation, transfert réservé au laboratoire. Un refus porte sur l'échantillon, dans la liste `rejected`, sans faire échouer le lot.
+- Fenêtre de saisie des dates d'étape (30 jours par défaut) : stricte sur le web. À la synchronisation, seules les dates impossibles sont refusées ; les dates anciennes sont acceptées et inscrites dans `sample_date_review` pour vérification. La date de prélèvement va du 1er janvier 2024 à la date de collecte, jamais dans le futur.
+- Statut unique des comptes dans la liste, son filtre et la fiche utilisateur : « Désactivé » (gris), sinon « Verrouillé » (rouge), sinon « Mot de passe à changer » (orange), sinon « Actif » (vert). Le verrouillage enregistre sa date et sa cause (5 échecs de connexion consécutifs, ou administrateur), affichées en infobulle avec le rappel que le cadenas déverrouille.
+- Rapports convoyeur et district : tableau « Kilométrage parcouru par mois », selon la même règle que le tableau de bord ; deux contrôles ajoutés à `/coherence`.
+- Aide › Manuels de procédure : plusieurs manuels PDF (titre, description, ordre, actif), administrés par les administrateurs nationaux et journalisés.
+- Synchronisation OpenELIS : explication en tête d'écran (numéro labo indispensable), échantillons reçus sans numéro labo par laboratoire, infobulles des colonnes, message de lancement qui explique une absence de mise à jour. Le mécanisme ne change pas.
+
+### Exploitation
+
+- Changesets Liquibase : `010-sample-nature`, `011-sample-date-review`, création de `procedure_document` et reprise du manuel existant, `012-sample-uuid` (PostgreSQL 13 ou plus requis), `013-sample-uuid-unique`, `014-user-lock-info`.
+- Réglage `SAISIE_FENETRE_JOURS` (30 par défaut), transmis par les fichiers compose ; voir `docs/REGLAGES.md`.
+- Après migration : `sample_nature_unrecognized` liste les natures saisies non reconnues ; `sample_uuid_duplicates` doit être vide. S'il ne l'est pas, un avertissement figure au journal de démarrage et la contrainte d'unicité de l'uuid est retentée au démarrage suivant, une fois les doublons traités.
+- `docs/DEPLOYMENT.md` : liste de contrôle de la migration de la production (sauvegarde, changesets, correction des dates, uuid en double, coupure de `/api/tracker` dans nginx, reprise des comptes, vérifications, retour arrière).
+- L'ancienne adresse `/aide/manuel-procedure` redirige vers la liste des manuels.
+- Les médianes de durée peuvent baisser à l'installation, les échantillons datés hors plage n'y entrant plus. Pour les comptes déjà verrouillés, la cause et la date du verrouillage sont inconnues ; l'infobulle l'indique.
+
+## 2026-11-26 : Habilitations, filtres et indicateurs du tableau de bord (v2.2.3)
 
 ### Profils superviseur régional et superviseur de district
 
@@ -66,21 +100,21 @@ La version 2.2.3 regroupe les trois sections datées du 2026-09-23, du 2026-09-2
 - Comptes de consultation régionaux ou de district : à reprendre avec les nouveaux profils et une affectation de zone ; un compte non national sans site exploitable ne voit plus aucune donnée.
 - Avant la migration de la production : vérifications de `docs/DOSSIER_DAP_2.2.3.md` (sites sans circuit ou partagés, échantillons sans collecte, années aberrantes, région de test).
 
-## 2026-09-24 — Qualité des dates, connexions et journal d'activité (v2.2.3)
+## 2026-09-24 : Qualité des dates, connexions et journal d'activité (v2.2.3)
 
 ### Correctif : utilisateurs de niveau central sans données
 
-- L'accès national n'était accordé que selon le rôle (ADMIN, SUPPORT, MANAGER). Un utilisateur de niveau central avec le rôle « USER » — sans rattachement, puisqu'il couvre tout le pays — avait un périmètre vide : tableau de bord, listes, rapports et exports vides. Règle unique désormais : rôle national **ou** niveau central = accès à tout le pays, sur le web, dans les métadonnées mobiles et à la synchronisation.
-- Le rôle **MANAGER** (pilotage national) était reconnu par l'application mais absent des listes de création et de modification des utilisateurs : il est désormais proposé. Il voit les données de tout le pays et **consulte** l'administration (maillage, référentiels, utilisateurs, journaux, manuels, synchronisation OpenELIS) sans rien pouvoir créer, modifier, désactiver ou supprimer — y compris les profils des autres utilisateurs. Contrôle côté serveur, route par route ; boutons d'écriture masqués.
+- L'accès national n'était accordé que selon le rôle (ADMIN, SUPPORT, MANAGER). Un utilisateur de niveau central avec le rôle « USER » (sans rattachement, puisqu'il couvre tout le pays) avait un périmètre vide : tableau de bord, listes, rapports et exports vides. Règle unique désormais : rôle national **ou** niveau central = accès à tout le pays, sur le web, dans les métadonnées mobiles et à la synchronisation.
+- Le rôle **MANAGER** (pilotage national) était reconnu par l'application mais absent des listes de création et de modification des utilisateurs : il est désormais proposé. Il voit les données de tout le pays et **consulte** l'administration (maillage, référentiels, utilisateurs, journaux, manuels, synchronisation OpenELIS) sans rien pouvoir créer, modifier, désactiver ou supprimer, y compris les profils des autres utilisateurs. Contrôle côté serveur, route par route ; boutons d'écriture masqués.
 - Sécurité : neuf anciens contrôleurs générés, sans écran (`/approle`, `/appuserhasrole`, `/sampleretrieving`, `/trackingevent`, `/ride`…), acceptaient des créations de tout utilisateur connecté ; ils sont réservés aux administrateurs. Les suppressions de types d'échantillon et de motifs de rejet passent d'un lien (GET) à un POST protégé.
 
 ### Correctif : retour après connexion
 
-- Après connexion, l'utilisateur pouvait arriver sur l'icône du site (`/favicon-<empreinte>.ico?continue`) au lieu de l'accueil : le favicon, renommé avec une empreinte pour le cache navigateur, n'était plus reconnu comme ressource publique, et Spring Security le mémorisait comme page à rouvrir. Le favicon est désormais public (il s'affiche aussi sur la page de connexion), et seule une vraie page (GET, HTML) peut servir de destination après connexion — jamais une image, une police ou un appel en arrière-plan.
+- Après connexion, l'utilisateur pouvait arriver sur l'icône du site (`/favicon-<empreinte>.ico?continue`) au lieu de l'accueil : le favicon, renommé avec une empreinte pour le cache navigateur, n'était plus reconnu comme ressource publique, et Spring Security le mémorisait comme page à rouvrir. Le favicon est désormais public (il s'affiche aussi sur la page de connexion), et seule une vraie page (GET, HTML) peut servir de destination après connexion, jamais une image, une police ou un appel en arrière-plan.
 
 ### Dates aberrantes
 
-- Base de production (restaurée en démonstration) : 423 échantillons sur 46 392 portent une année mal tapée, saisie avant la validation des dates — surtout « 0025 » pour 2025 (août-octobre 2025), aussi 0204, 2028, 2055, 20244. Ces échantillons sortaient de toutes les périodes du tableau de bord ; les médianes affichées n'en étaient presque pas affectées.
+- Base de production (restaurée en démonstration) : 423 échantillons sur 46 392 portent une année mal tapée, saisie avant la validation des dates : surtout « 0025 » pour 2025 (août-octobre 2025), aussi 0204, 2028, 2055, 20244. Ces échantillons sortaient de toutes les périodes du tableau de bord ; les médianes affichées n'en étaient presque pas affectées.
 - Saisie : toute date antérieure au 01/01/2024 (mise en service) est refusée, comme les dates futures (`SampleDateValidator`, web et synchronisation mobile ; bornes des champs du formulaire web). Le mobile était déjà protégé par ses sélecteurs de date.
 - Script `scripts/sql/dates_aberrantes.sql` : audit (lecture seule), puis correction avec `-v corriger=1`. L'année corrigée est la plus proche de la date d'enregistrement (`created_at`) ; un échantillon n'est corrigé que si ses dates corrigées respectent les règles de saisie, sinon il est listé « à vérifier à la main ». Valeurs d'origine gardées dans `sample_dates_avant_correction` ; annulation automatique si le contrôle final échoue. À appliquer en démonstration, puis en production lors de la migration.
 
@@ -94,7 +128,7 @@ La version 2.2.3 regroupe les trois sections datées du 2026-09-23, du 2026-09-2
 
 ### Journal d'activité (cahier V, journalisation)
 
-- Toute création, modification ou suppression enregistrée par JPA est journalisée (`activity_log`) : auteur, date, canal (web, mobile, système), objet et **valeur antérieure** de chaque champ modifié — échantillons (web, synchronisation mobile, synchronisation OpenELIS), utilisateurs et périmètres, maillage, référentiels, manuels.
+- Toute création, modification ou suppression enregistrée par JPA est journalisée (`activity_log`) : auteur, date, canal (web, mobile, système), objet et **valeur antérieure** de chaque champ modifié : échantillons (web, synchronisation mobile, synchronisation OpenELIS), utilisateurs et périmètres, maillage, référentiels, manuels.
 - Les entrées d'une transaction ne sont écrites qu'après sa validation ; un périmètre réenregistré à l'identique ne laisse aucune trace (retrait + ajout identiques annulés). Champs techniques ignorés (version, dernière connexion…) ; mot de passe et identifiant patient jamais stockés (« masqué »).
 - Exports journalisés : CSV des échantillons, rapports PDF, exports des journaux.
 - Page Administration → Journal d'activité : période, filtres (utilisateur, objet, n°, action, canal), références affichées par leur nom (statut, labo, site…), historique d'un objet en un clic, export CSV. Bouton « Historique » sur la fiche de modification d'un échantillon (administrateurs).
@@ -115,7 +149,7 @@ La version 2.2.3 regroupe les trois sections datées du 2026-09-23, du 2026-09-2
 
 ### Contrôle de cohérence des indicateurs (cahier VI.4, V.5, XII.3)
 
-- Page de contrôle de cohérence, ouverte aux administrateurs et au profil Pilotage national (MANAGER, `@AdminRead`), accessible à l'adresse `/coherence` (outil de recette, sans entrée de menu) : pour une période et une région, chaque indicateur (collectés, reçus au laboratoire, analysés, résultats livrés, non-conformités, échecs) est recalculé par le code réel de chaque écran — répartitions régions / districts / sites, répartition par type, courbes, parcours par type, rapports PDF — et comparé aux cartes du tableau de bord ; l'additivité site → district → région est vérifiée. Verdict global et liste des écarts : outil de recette.
+- Page de contrôle de cohérence, ouverte aux administrateurs et au profil Pilotage national (MANAGER, `@AdminRead`), accessible à l'adresse `/coherence` (outil de recette, sans entrée de menu) : pour une période et une région, chaque indicateur (collectés, reçus au laboratoire, analysés, résultats livrés, non-conformités, échecs) est recalculé par le code réel de chaque écran (répartitions régions / districts / sites, répartition par type, courbes, parcours par type, rapports PDF) et comparé aux cartes du tableau de bord ; l'additivité site → district → région est vérifiée. Verdict global et liste des écarts : outil de recette.
 - Écart trouvé et corrigé : le rapport laboratoire (« Nombre de résultats disponibles ») ne comptait que les résultats encore en attente de récupération (16 contre 991 « analysés » sur la base de test) ; il compte désormais tous les résultats validés sur la période, comme le tableau de bord.
 
 ### Réglages documentés (cahier VII.2)
@@ -133,7 +167,7 @@ La version 2.2.3 regroupe les trois sections datées du 2026-09-23, du 2026-09-2
 
 - `docs/ARCHITECTURE.md` : composants, cycle de vie de l'échantillon, modules, données, sécurité et périmètre, traçabilité, indicateurs, mobile, intégration OpenELIS, déploiement.
 
-## 2026-09-23 — Accès des convoyeurs par district, dates, tableau de bord (v2.2.3)
+## 2026-09-23 : Accès des convoyeurs par district, dates, tableau de bord (v2.2.3)
 
 Règle métier : un convoyeur a accès aux laboratoires situés dans les districts où il intervient (circuit → site → district → labo), sur l'ensemble de ses circuits.
 
@@ -174,7 +208,7 @@ Règle métier : un convoyeur a accès aux laboratoires situés dans les distric
 - Écrans étroits (tablette, mobile) : les blocs et graphiques suivent la largeur de l'écran au lieu d'être tronqués.
 - **Distance totale et km moyen corrigés** : seuls les trajets exploitables comptent (départ renseigné et non nul, arrivée après le départ, 1 000 km au plus), et un trajet partagé par plusieurs échantillons n'est compté qu'une fois. Les données 2024 de l'ancienne application portent un départ à 0 sur le trajet des résultats : la « distance » était le compteur entier du véhicule (386 M km affichés sur la démo, ~238 500 km après correction). Nombre de trajets et de relevés écartés affichés.
 
-### Sécurité — périmètre des données (cahier V.3)
+### Sécurité : périmètre des données (cahier V.3)
 
 - Un filtre région / district / site levait la restriction aux sites de l'utilisateur : un compte restreint voyait toute la région filtrée. Corrigé (`UserScopeService.intersect`) ; seul un filtre labo seul lève encore la restriction.
 - L'export CSV des échantillons (`/sample/csv`) ignorait le périmètre et renvoyait tous les échantillons du pays, identifiants patients compris. Corrigé.
@@ -213,7 +247,7 @@ Règle métier : un convoyeur a accès aux laboratoires situés dans les distric
 
 - Page « Modifier l'utilisateur » : après enregistrement, l'identifiant s'affichait vide et l'en-tête « @null » (le champ désactivé n'est pas soumis par le navigateur). Le login est repris de la base. L'ID technique n'est plus affiché.
 
-## 2026-05-29 — Intégration OpenELIS consolidé (oedatarepo) + page de suivi (v2.2.2)
+## 2026-05-29 : Intégration OpenELIS consolidé (oedatarepo) + page de suivi (v2.2.2)
 
 ### Intégration OpenELIS (récupération statut/dates d'analyse)
 
@@ -227,17 +261,17 @@ Règle métier : un convoyeur a accès aux laboratoires situés dans les distric
 
 ### Robustesse
 
-- `labNumber` non interrogeable (contient `/`, `\`, `?`, `#`, `%`) classé `NOT_FOUND` sans appel réseau — évite les `400 Bad Request` Tomcat sur slash encodé.
+- `labNumber` non interrogeable (contient `/`, `\`, `?`, `#`, `%`) classé `NOT_FOUND` sans appel réseau, ce qui évite les `400 Bad Request` Tomcat sur slash encodé.
 - Messages d'erreur HTTP tronqués (plus de corps HTML brut dans les logs ni l'UI).
 - Pages d'erreur **404 / générique** personnalisées (`templates/error/`).
 
 ### Schéma & configuration
 
-- Nouvelles tables `oedatarepo_sample_sync` (suivi par échantillon) et `oedatarepo_sync_run` (historique) — changeset Liquibase dédié.
+- Nouvelles tables `oedatarepo_sample_sync` (suivi par échantillon) et `oedatarepo_sync_run` (historique), par un changeset Liquibase dédié.
 - Variables `OEDATAREPO_ENABLED/URL/USER/PASSWORD` + réglages `OEDATAREPO_BATCH_SIZE/INTERVAL_MS/MAX_ATTEMPTS`. Désactivé par défaut.
 - Documentation : [docs/INTEGRATION_OEDATAREPO.md](docs/INTEGRATION_OEDATAREPO.md).
 
-## 2026-05-25 — Audit cohérence + refonte UI dashboard + rapports
+## 2026-05-25 : Audit cohérence + refonte UI dashboard + rapports
 
 ### Sécurité
 
@@ -248,7 +282,7 @@ Règle métier : un convoyeur a accès aux laboratoires situés dans les distric
 - **Filtres géographiques cassés dans les séries temporelles du dashboard** : dans `DashboardNativeRepository.tsCollected/tsDeposited/tsAnalysed/tsDelivered`, les conditions `region/district/site/lab/accessibleSiteIds` étaient accrochées au `ON` d'un `LEFT JOIN`, donc silencieusement inopérantes. Réécriture en `generate_series LEFT JOIN (subquery)` qui place les filtres dans un `WHERE` correctement scopé.
 - **`SampleRepository.rawSummaryWithStatus`** : requête fausse (jointure `site.id = sample_retrieving_id` mélangeait deux clés étrangères), inutilisée. Supprimée.
 - **`DashboardNativeRepository.summary` : COALESCE faux sur `at_lab`** : la métrique utilisait `COALESCE(deliver_at_lab_date, deliver_at_hub_date)` ce qui faisait que tous les samples passés par hub étaient comptés dans « Au labo », rendant `at_hub = at_lab`. Corrigé : `at_lab` filtre uniquement sur `deliver_at_lab_date`.
-- **« Au hub » durci** avec `hub_id IS NOT NULL` côté dashboard et rapports — exclut les samples avec date de hub mais sans hub_id (donnée dégradée).
+- **« Au hub » durci** avec `hub_id IS NOT NULL` côté dashboard et rapports : exclut les samples avec date de hub mais sans hub_id (donnée dégradée).
 
 ### Refonte de la définition des métriques (déf C « activité fenêtre »)
 
@@ -271,10 +305,10 @@ Toutes les surfaces (dashboard summary, dashboard funnel, rapports Jasper) utili
   - RELAIS : `hub_id IS NOT NULL AND deliver_at_lab_date IS NULL`
   - DISTRICT / CAT / BM : déposé au lab final, lecture du `lab.lab_type`
   - Somme des 4 colonnes = total reçus dans la fenêtre.
-- **Mise en page** : 4 rapports (conveyor, district, lab, region) — police des titres de section réduite (10 → 8 pt), zone « Observations » repositionnée au même niveau que « Nom et prénoms, Date et Signature », libellé « BM » remplacé par « Laboratoire de référence (Biologie Moléculaire) ».
+- **Mise en page** : 4 rapports (conveyor, district, lab, region) : police des titres de section réduite (10 → 8 pt), zone « Observations » repositionnée au même niveau que « Nom et prénoms, Date et Signature », libellé « BM » remplacé par « Laboratoire de référence (Biologie Moléculaire) ».
 - Recompilation des 6 `.jasper`.
 
-### Dashboard web — UI
+### Dashboard web : UI
 
 - **Refonte des KPI cards** en style « icône en bulle » (icône colorée dans une pastille à gauche, valeur saillante, couleurs respectant le contraste WCAG AA).
 - **Cards réorganisées sur 2 rangées** : 7 cards de parcours en haut (auto-fit), 3 cards d'incident + performance en bas (3 colonnes égales).
@@ -284,7 +318,7 @@ Toutes les surfaces (dashboard summary, dashboard funnel, rapports Jasper) utili
 - **`delivered` du summary corrigé** : était calculé par `allCount - inTransit` (faux conceptuellement). Devient `result_on_site` directement.
 - **Documentation contextuelle** : bandeaux explicatifs au-dessus de chaque zone du dashboard ; tooltips actifs (`data-tip` + CSS instantané) sur chaque carte avec la formule métier précise.
 
-### Pages /sample, /home — UI
+### Pages /sample, /home : UI
 
 - Layout `/sample` : filtre avancé collapsable, table sortable côté serveur, tooltips, etc. (avant l'audit).
 - Filtres dashboard alignés sur le même style que `/sample`.
